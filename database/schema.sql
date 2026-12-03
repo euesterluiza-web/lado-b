@@ -1,3 +1,5 @@
+-- Habilita a busca de textos ignorando acentos.
+CREATE EXTENSION IF NOT EXISTS unaccent;
 
 -- Armazena os usuários cadastrados no Lado B.
 CREATE TABLE usuarios (
