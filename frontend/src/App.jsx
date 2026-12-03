@@ -12,8 +12,17 @@ const navegacao = [
 ]
 
 function App() {
+  const [sessao, setSessao] = useState(() => {
+    try {
+      const sessaoSalva = sessionStorage.getItem('lado-b-sessao')
+      return sessaoSalva ? JSON.parse(sessaoSalva) : null
+    } catch {
+      sessionStorage.removeItem('lado-b-sessao')
+      return null
+    }
+  })
+
   const [pagina, setPagina] = useState('Início')
-  const [sessao, setSessao] = useState(null)
   const [albuns, setAlbuns] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
@@ -29,13 +38,22 @@ function App() {
     genero: '',
   })
 
-  const buscarAlbuns = useCallback(async (termo = '', mostrarCarregamento = true) => {
-    if (!sessao?.token) return
-
-    if (mostrarCarregamento) {
-      setCarregando(true)
-      setErro('')
+  // Salva a sessão no navegador.
+  useEffect(() => {
+    if (sessao?.token) {
+      sessionStorage.setItem('lado-b-sessao', JSON.stringify(sessao))
+    } else {
+      sessionStorage.removeItem('lado-b-sessao')
     }
+  }, [sessao])
+
+  // Busca os álbuns do catálogo.
+  const buscarAlbuns = useCallback(async (termo = '', atualizarCarregamento = true) => {
+    if (atualizarCarregamento) {
+      setCarregando(true)
+    }
+
+    setErro('')
 
     try {
       const parametros = new URLSearchParams()
@@ -64,12 +82,14 @@ function App() {
     }
   }, [sessao])
 
+  // Carrega o catálogo quando existe uma sessão.
   useEffect(() => {
     if (sessao?.token) {
       buscarAlbuns()
     }
   }, [sessao, buscarAlbuns])
 
+  // Cadastra um novo álbum no catálogo.
   async function cadastrarAlbum(evento) {
     evento.preventDefault()
 
