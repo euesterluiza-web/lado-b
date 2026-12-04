@@ -38,6 +38,17 @@ function App() {
     genero: '',
   })
 
+  // Encerra a sessão do usuário.
+  function sair() {
+    setSessao(null)
+    setPagina('Início')
+    setTermoBusca('')
+    setMostrarFormulario(false)
+    setMensagemCadastro('')
+    setErroCadastro('')
+    setErro('')
+  }
+
   // Salva a sessão no navegador.
   useEffect(() => {
     if (sessao?.token) {
@@ -154,6 +165,9 @@ function App() {
           <div className="avatar">
             {sessao.usuario.nome.charAt(0).toUpperCase()}
           </div>
+          <button className="logout-button" onClick={sair}>
+            Sair
+          </button>
         </div>
       </header>
 
