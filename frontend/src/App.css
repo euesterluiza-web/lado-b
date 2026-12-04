@@ -52,6 +52,22 @@
   font-weight: 800;
 }
 
+.logout-button {
+  border: 1px solid var(--borda);
+  background: transparent;
+  color: var(--texto-suave);
+  padding: 9px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.logout-button:hover {
+  background: var(--rosa);
+  color: var(--grafite);
+  border-color: var(--rosa);
+}
 .layout {
   max-width: 1440px;
   margin: 0 auto;
