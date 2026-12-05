@@ -38,6 +38,14 @@ function App() {
     genero: '',
   })
 
+  const [escutas, setEscutas] = useState([])
+  const [carregandoEscutas, setCarregandoEscutas] = useState(false)
+  const [erroEscutas, setErroEscutas] = useState('')
+  const [albumSelecionado, setAlbumSelecionado] = useState('')
+  const [observacaoEscuta, setObservacaoEscuta] = useState('')
+  const [salvandoEscuta, setSalvandoEscuta] = useState(false)
+  const [mensagemEscuta, setMensagemEscuta] = useState('')
+
   // Encerra a sessão do usuário.
   function sair() {
     setSessao(null)
@@ -93,12 +101,45 @@ function App() {
     }
   }, [sessao])
 
+  // Busca as escutas do usuário autenticado.
+  const buscarEscutas = useCallback(async () => {
+    setCarregandoEscutas(true)
+    setErroEscutas('')
+
+    try {
+      const resposta = await fetch('/api/escutas/minhas', {
+        headers: {
+          Authorization: `Bearer ${sessao.token}`,
+        },
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        throw new Error(dados.message || 'Não foi possível carregar seu diário.')
+      }
+
+      setEscutas(dados.escutas || [])
+    } catch (erro) {
+      setErroEscutas(erro.message || 'Erro ao carregar suas escutas.')
+    } finally {
+      setCarregandoEscutas(false)
+    }
+  }, [sessao])
+
   // Carrega o catálogo quando existe uma sessão.
   useEffect(() => {
     if (sessao?.token) {
       buscarAlbuns()
     }
   }, [sessao, buscarAlbuns])
+
+  // Carrega o diário quando o usuário acessa a página.
+  useEffect(() => {
+    if (sessao?.token && pagina === 'Meu diário') {
+      buscarEscutas()
+    }
+  }, [sessao, pagina, buscarEscutas])
 
   // Cadastra um novo álbum no catálogo.
   async function cadastrarAlbum(evento) {
@@ -148,6 +189,45 @@ function App() {
     }
   }
 
+  // Registra uma nova escuta no diário.
+  async function registrarEscuta(evento) {
+    evento.preventDefault()
+
+    setSalvandoEscuta(true)
+    setErroEscutas('')
+    setMensagemEscuta('')
+
+    try {
+      const resposta = await fetch('/api/escutas', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessao.token}`,
+        },
+        body: JSON.stringify({
+          album_id: Number(albumSelecionado),
+          observacao: observacaoEscuta.trim() || null,
+        }),
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        throw new Error(dados.message || 'Não foi possível registrar a escuta.')
+      }
+
+      setAlbumSelecionado('')
+      setObservacaoEscuta('')
+      setMensagemEscuta('Sua escuta foi registrada!')
+
+      await buscarEscutas()
+    } catch (erro) {
+      setErroEscutas(erro.message || 'Erro ao registrar a escuta.')
+    } finally {
+      setSalvandoEscuta(false)
+    }
+  }
+
   if (!sessao) {
     return <Auth onLogin={setSessao} />
   }
@@ -191,6 +271,80 @@ function App() {
         </aside>
 
         <main className="content">
+           {pagina === 'Meu diário' ? (
+            <section className="diary-section">
+              <div className="eyebrow">SUAS MEMÓRIAS MUSICAIS</div>
+              <h1>Meu diário</h1>
+              <p>Um álbum, diferentes momentos. Guarde cada experiência.</p>
+
+              <form className="diary-form" onSubmit={registrarEscuta}>
+                <label>
+                  Álbum
+                  <select
+                    required
+                    value={albumSelecionado}
+                    onChange={(evento) => setAlbumSelecionado(evento.target.value)}
+                  >
+                    <option value="">Selecione um álbum</option>
+                    {albuns.map((album) => (
+                      <option key={album.id} value={album.id}>
+                        {album.titulo} — {album.artista}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  O que essa escuta significou para você?
+                  <textarea
+                    value={observacaoEscuta}
+                    onChange={(evento) => setObservacaoEscuta(evento.target.value)}
+                    placeholder="Registre seus sentimentos, lembranças ou impressões..."
+                    maxLength={2000}
+                  />
+                </label>
+
+                {erroEscutas && <p role="alert">{erroEscutas}</p>}
+                {mensagemEscuta && <p>{mensagemEscuta}</p>}
+
+                <button type="submit" disabled={salvandoEscuta || albuns.length === 0}>
+                  {salvandoEscuta ? 'Registrando...' : 'Registrar escuta'}
+                </button>
+              </form>
+
+              <div className="section-heading">
+                <h2>Suas escutas</h2>
+              </div>
+
+              {carregandoEscutas ? (
+                <p>Carregando seu diário...</p>
+              ) : escutas.length === 0 ? (
+                <p>Seu diário ainda está vazio. Registre sua primeira escuta!</p>
+              ) : (
+                <div className="diary-list">
+                  {escutas.map((escuta) => (
+                    <article className="diary-entry" key={escuta.id}>
+                      {escuta.capa_url && (
+                        <img src={escuta.capa_url} alt={`Capa do álbum ${escuta.album}`} />
+                      )}
+                      <div className="diary-entry-content">
+                        <span className="diary-date">
+                          {new Date(escuta.data_escuta).toLocaleString('pt-BR', {
+                            dateStyle: 'long',
+                            timeStyle: 'short',
+                          })}
+                        </span>
+                        <h3>{escuta.album}</h3>
+                        <p>{escuta.artista}</p>
+                        <p>{escuta.observacao || 'Você não adicionou uma observação a esta escuta.'}</p>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          ) : (
+            <>
           <section className="welcome">
             <div className="eyebrow">SEU ESPAÇO, SUA TRILHA SONORA</div>
             <h1>
@@ -369,6 +523,8 @@ function App() {
               ))}
             </div>
           </section>
+         </>
+        )}
         </main>
       </div>
 
