@@ -1,0 +1,37 @@
+{
+  "name": "lado-b",
+  "version": "1.0.0",
+  "description": "Diário musical para registro de escutas, avaliações e experiências com álbuns.",
+  "main": "src/server.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node database/seed.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/euesterluiza-web/lado-b.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/euesterluiza-web/lado-b/issues"
+  },
+  "homepage": "https://github.com/euesterluiza-web/lado-b#readme",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1"
+  },
+  "allowScripts": {
+    "bcrypt@6.0.0": true
+  }
+}
