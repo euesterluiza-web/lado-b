@@ -34,7 +34,22 @@ async function criarUsuario(nome, email, senhaHash) {
   return resultado.rows[0];
 }
 
+/**
+ * Lista os usuários cadastrados sem expor dados de autenticação.
+ * @returns {Promise<object[]>}
+ */
+async function listarUsuarios() {
+  const resultado = await pool.query(
+    `SELECT id, nome, email, papel, criado_em
+     FROM usuarios
+     ORDER BY nome ASC`
+  );
+
+  return resultado.rows;
+}
+
 module.exports = {
   buscarPorEmail,
-  criarUsuario
+  criarUsuario,
+  listarUsuarios
 };

@@ -6,6 +6,7 @@ const errorHandler = require('./middlewares/errorHandler');
 const protectedRoutes = require('./routes/protectedRoutes');
 const albumRoutes = require('./routes/albumRoutes');
 const escutaRoutes = require('./routes/escutaRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 
 const app = express();
 
@@ -29,6 +30,8 @@ app.get('/api/health', (req, res) => {
     message: 'API do Lado B funcionando!'
   });
 });
+
+app.use('/api/admin', adminRoutes);
 
 // Centraliza o tratamento de erros das rotas.
 app.use(errorHandler);

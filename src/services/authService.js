@@ -111,7 +111,16 @@ async function loginUsuario({ email, senha }) {
   };
 }
 
+/**
+ * Lista os usuários cadastrados para consulta administrativa.
+ * @returns {Promise<object[]>}
+ */
+async function listarUsuarios() {
+  return authRepository.listarUsuarios();
+}
+
 module.exports = {
   cadastrarUsuario,
-  loginUsuario
+  loginUsuario,
+  listarUsuarios
 };
