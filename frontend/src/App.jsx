@@ -36,6 +36,7 @@ function App() {
     artista: '',
     ano: '',
     genero: '',
+    capa_url: '',
   })
 
   const [escutas, setEscutas] = useState([])
@@ -161,6 +162,7 @@ function App() {
           artista: novoAlbum.artista.trim(),
           ano: novoAlbum.ano ? Number(novoAlbum.ano) : null,
           genero: novoAlbum.genero.trim() || null,
+          capa_url: novoAlbum.capa_url.trim() || null,
         }),
       })
 
@@ -175,6 +177,7 @@ function App() {
         artista: '',
         ano: '',
         genero: '',
+        capa_url: '',
       })
 
       setMostrarFormulario(false)
@@ -476,6 +479,16 @@ function App() {
                       value={novoAlbum.genero}
                       onChange={(evento) =>
                         setNovoAlbum({ ...novoAlbum, genero: evento.target.value })
+                      }
+                    />
+
+                     <input
+                      type="url"
+                      placeholder="URL da capa do álbum (opcional)"
+                      maxLength={2048}
+                      value={novoAlbum.capa_url}
+                      onChange={(evento) =>
+                        setNovoAlbum({ ...novoAlbum, capa_url: evento.target.value })
                       }
                     />
 

@@ -57,14 +57,15 @@ async function criarAlbum(album) {
 
     // Insere o álbum. O índice único impede duplicatas.
     const insercao = await client.query(
-      `INSERT INTO albuns (titulo, artista_id, ano, genero)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO albuns (titulo, artista_id, ano, genero, capa_url)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING id`,
       [
         album.titulo.trim(),
         artistaId,
         album.ano || null,
-        album.genero?.trim() || null
+        album.genero?.trim() || null,
+        album.capa_url?.trim() || null
       ]
     );
 
@@ -94,7 +95,41 @@ async function criarAlbum(album) {
   }
 }
 
+// Lista os álbuns que ainda não possuem capa.
+async function listarAlbunsSemCapa() {
+  const resultado = await pool.query(
+    `SELECT
+       albuns.id,
+       albuns.titulo,
+       artistas.nome AS artista
+     FROM albuns
+     INNER JOIN artistas
+       ON artistas.id = albuns.artista_id
+     WHERE albuns.capa_url IS NULL
+        OR btrim(albuns.capa_url) = ''
+     ORDER BY albuns.titulo ASC`
+  );
+
+  return resultado.rows;
+}
+
+// Atualiza somente a URL da capa de um álbum.
+async function atualizarCapa(id, capaUrl) {
+  const resultado = await pool.query(
+    `UPDATE albuns
+     SET capa_url = $2
+     WHERE id = $1
+       AND (capa_url IS NULL OR btrim(capa_url) = '')
+     RETURNING id`,
+    [id, capaUrl]
+  );
+
+  return resultado.rowCount > 0;
+}
+
 module.exports = {
   listarAlbuns,
-  criarAlbum
+  criarAlbum,
+  listarAlbunsSemCapa,
+  atualizarCapa
 };

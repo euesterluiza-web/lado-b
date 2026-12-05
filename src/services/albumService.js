@@ -1,6 +1,47 @@
 
 const albumRepository = require('../repositories/albumRepository');
 const AppError = require('../utils/AppError');
+// Normaliza textos para comparar nomes de álbuns e artistas.
+function normalizarTexto(texto) {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+// Busca automaticamente a capa do álbum no catálogo do iTunes.
+async function buscarCapaAlbum(titulo, artista) {
+  try {
+    const parametros = new URLSearchParams({
+      term: `${artista} ${titulo}`,
+      entity: 'album',
+      limit: '20',
+      country: 'BR'
+    });
+
+    const resposta = await fetch(
+      `https://itunes.apple.com/search?${parametros}`,
+      { signal: AbortSignal.timeout(15000) }
+    );
+
+    if (!resposta.ok) {
+      return null;
+    }
+
+    const dados = await resposta.json();
+
+    const albumEncontrado = dados.results?.find((resultado) =>
+      normalizarTexto(resultado.collectionName || '') === normalizarTexto(titulo) &&
+      normalizarTexto(resultado.artistName || '') === normalizarTexto(artista)
+    );
+
+    return albumEncontrado?.artworkUrl100 || null;
+  } catch (erro) {
+    console.error('Não foi possível buscar a capa do álbum:', erro.message);
+    return null;
+  }
+}
 
 /**
  * Lista os álbuns do catálogo.
@@ -29,7 +70,7 @@ async function criarAlbum(album) {
     throw new AppError('Os dados do álbum são inválidos.', 400);
   }
 
-  const { titulo, artista, ano, genero } = album;
+  const { titulo, artista, ano, genero, capa_url } = album;
 
   if (typeof titulo !== 'string' || !titulo.trim()) {
     throw new AppError('O título do álbum é obrigatório.', 400);
@@ -59,15 +100,70 @@ async function criarAlbum(album) {
     }
   }
 
+  if (capa_url !== undefined && capa_url !== null && capa_url !== '') {
+    if (typeof capa_url !== 'string' || capa_url.trim().length > 2048) {
+      throw new AppError('A URL da capa deve ter no máximo 2048 caracteres.', 400);
+    }
+
+    try {
+      const url = new URL(capa_url.trim());
+
+      if (!['http:', 'https:'].includes(url.protocol)) {
+        throw new Error('Protocolo inválido');
+      }
+    } catch {
+      throw new AppError('Informe uma URL válida para a capa do álbum.', 400);
+    }
+  }
+
+   let capaFinal = capa_url?.trim() || null;
+
+  if (!capaFinal) {
+    capaFinal = await buscarCapaAlbum(titulo.trim(), artista.trim());
+  }
+
   return albumRepository.criarAlbum({
     titulo: titulo.trim(),
     artista: artista.trim(),
     ano: ano === '' || ano === undefined ? null : Number(ano),
-    genero: genero?.trim() || null
+    genero: genero?.trim() || null,
+    capa_url: capaFinal
   });
+}
+
+// Busca e atualiza as capas dos álbuns antigos.
+async function atualizarCapasPendentes() {
+  const albuns = await albumRepository.listarAlbunsSemCapa();
+
+  let atualizados = 0;
+  let naoEncontrados = 0;
+
+  for (const album of albuns) {
+    const capa = await buscarCapaAlbum(album.titulo, album.artista);
+
+    if (capa) {
+      const atualizado = await albumRepository.atualizarCapa(
+        album.id,
+        capa
+      );
+
+      if (atualizado) {
+        atualizados++;
+      }
+    } else {
+      naoEncontrados++;
+    }
+  }
+
+  return {
+    totalVerificados: albuns.length,
+    atualizados,
+    naoEncontrados
+  };
 }
 
 module.exports = {
   listarAlbuns,
-  criarAlbum
+  criarAlbum,
+  atualizarCapasPendentes
 };
