@@ -31,11 +31,23 @@ async function buscarCapaAlbum(titulo, artista) {
 
     const dados = await resposta.json();
 
-    const albumEncontrado = dados.results?.find((resultado) =>
-      normalizarTexto(resultado.collectionName || '') === normalizarTexto(titulo) &&
-      normalizarTexto(resultado.artistName || '') === normalizarTexto(artista)
-    );
+    const resultados = dados.results || [];
 
+    const tituloNormalizado = normalizarTexto(titulo);
+    const artistaNormalizado = normalizarTexto(artista);
+
+    const correspondeTitulo = (resultado) =>
+      normalizarTexto(resultado.collectionName || '') === tituloNormalizado;
+
+    const albumEncontrado =
+      resultados.find((resultado) =>
+        correspondeTitulo(resultado) &&
+        normalizarTexto(resultado.artistName || '') === artistaNormalizado
+      ) ||
+      resultados.find((resultado) =>
+        correspondeTitulo(resultado) &&
+        normalizarTexto(resultado.artistName || '').startsWith(artistaNormalizado)
+      );
     return albumEncontrado?.artworkUrl100 || null;
   } catch (erro) {
     console.error('Não foi possível buscar a capa do álbum:', erro.message);
