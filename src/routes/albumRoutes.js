@@ -6,6 +6,17 @@ const authMiddleware = require('../middlewares/authMiddleware');
 
 const router = express.Router();
 
+// Retorna a quantidade de álbuns cadastrados pelo usuário.
+router.get('/meus/total', authMiddleware, async (req, res, next) => {
+  try {
+    const total = await albumService.contarAlbunsPorUsuario(req.usuario.id);
+
+    res.status(200).json({ total });
+  } catch (erro) {
+    next(erro);
+  }
+});
+
 // Lista os álbuns do catálogo ou pesquisa por título e artista.
 router.get('/', authMiddleware, async (req, res, next) => {
   try {
@@ -25,7 +36,7 @@ router.get('/', authMiddleware, async (req, res, next) => {
 // Cadastra um novo álbum no catálogo compartilhado.
 router.post('/', authMiddleware, async (req, res, next) => {
   try {
-    const album = await albumService.criarAlbum(req.body);
+    const album = await albumService.criarAlbum(req.body, req.usuario.id);
 
     res.status(201).json({
       mensagem: 'Álbum cadastrado com sucesso!',

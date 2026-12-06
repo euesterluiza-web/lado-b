@@ -734,3 +734,341 @@
     height: 82px;
   }
 }
+
+
+/* Ações discretas dos cartões de álbum */
+.album-card .collection-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 12px;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.album-card .collection-action--add {
+  background: rgba(49, 91, 255, 0.08);
+  border-color: rgba(49, 91, 255, 0.2);
+  color: var(--azul);
+}
+
+.album-card .collection-action--add:hover {
+  background: var(--azul);
+  border-color: var(--azul);
+  color: white;
+}
+
+.album-card .collection-action--remove {
+  background: transparent;
+  border-color: var(--borda);
+  color: var(--texto-suave);
+}
+
+.album-card .collection-action--remove:hover {
+  background: #eee8dc;
+  border-color: #cfc5b5;
+  color: var(--grafite);
+}
+
+.album-card .collection-action:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+/* Apresentação da página inicial */
+.welcome-quote {
+  color: var(--grafite) !important;
+  font-family: var(--fonte-titulo);
+  font-size: 19px !important;
+  font-weight: 700;
+  margin-top: 20px !important;
+  margin-bottom: 8px;
+}
+
+/* Atalhos da página inicial */
+.home-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-bottom: 38px;
+}
+
+.home-shortcut {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 20px;
+  border: 1px solid var(--borda);
+  border-radius: 16px;
+  background: #fffdf8;
+  color: var(--grafite);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.home-shortcut:hover {
+  transform: translateY(-3px);
+  border-color: var(--azul);
+}
+
+.home-shortcut span {
+  color: var(--azul);
+  font-size: 23px;
+}
+
+.home-shortcut strong {
+  font-family: var(--fonte-titulo);
+  font-size: 16px;
+}
+
+.home-shortcut small {
+  color: var(--texto-suave);
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .home-shortcuts {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* Perfil do ouvinte */
+.profile-section {
+  width: 100%;
+  max-width: 900px;
+  padding-bottom: 40px;
+}
+
+.profile-section > h1 {
+  margin: 0;
+  color: var(--grafite);
+  font-family: var(--fonte-titulo);
+  font-size: clamp(38px, 5vw, 56px);
+  letter-spacing: -2.5px;
+  line-height: 1.05;
+}
+
+.profile-section > p {
+  margin-top: 12px;
+  color: var(--texto-suave);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* Cartão de identificação */
+.profile-account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  position: relative;
+  overflow: hidden;
+  margin: 34px 0 26px;
+  padding: 30px;
+  border-radius: 20px;
+  background: var(--grafite);
+  color: var(--creme);
+}
+
+.profile-account::after {
+  content: '♫';
+  position: absolute;
+  right: 30px;
+  top: -42px;
+  color: var(--creme);
+  font-family: var(--fonte-titulo);
+  font-size: 180px;
+  opacity: 0.07;
+  transform: rotate(12deg);
+  pointer-events: none;
+}
+
+.profile-account h2 {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 7px;
+  font-family: var(--fonte-titulo);
+  font-size: clamp(25px, 4vw, 34px);
+  letter-spacing: -1px;
+}
+
+.profile-account p {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  color: #c8c3b9;
+  font-size: 14px;
+}
+
+.profile-account span {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  margin-top: 20px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: var(--rosa);
+  color: var(--grafite);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+/* Indicadores da trajetória musical */
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 24px;
+}
+
+.profile-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 25px;
+  min-height: 145px;
+  padding: 21px;
+  border-radius: 17px;
+  color: var(--grafite);
+}
+
+.profile-stat:nth-child(1) {
+  background: var(--verde);
+}
+
+.profile-stat:nth-child(2) {
+  background: var(--rosa);
+}
+
+.profile-stat:nth-child(3) {
+  background: var(--laranja);
+}
+
+.profile-stat span {
+  max-width: 140px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.profile-stat strong {
+  font-family: var(--fonte-titulo);
+  font-size: clamp(35px, 5vw, 48px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -2px;
+}
+
+.profile-section [role="alert"] {
+  margin-top: 15px;
+  color: #b4233c;
+  font-size: 13px;
+}
+
+/* Responsividade do perfil */
+@media (max-width: 650px) {
+  .profile-account {
+    padding: 24px;
+  }
+
+  .profile-stats {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+  .profile-stat {
+    flex-direction: row;
+    align-items: center;
+    min-height: 95px;
+    padding: 19px;
+    gap: 15px;
+  }
+
+  .profile-stat span {
+    max-width: 180px;
+  }
+
+  .profile-stat strong {
+    font-size: 38px;
+  }
+}
+
+/* Minha coleção */
+.collection-section {
+  width: 100%;
+  max-width: 1100px;
+  padding-bottom: 50px;
+}
+
+.collection-section > h1 {
+  margin: 0;
+  color: var(--grafite);
+  font-family: var(--fonte-titulo);
+  font-size: clamp(38px, 5vw, 56px);
+  letter-spacing: -2.5px;
+  line-height: 1.05;
+}
+
+.collection-section > p {
+  margin-top: 12px;
+  color: var(--texto-suave);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* Destaque da coleção */
+.collection-section > .eyebrow {
+  margin-bottom: 12px;
+  color: var(--azul);
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.collection-section > h1::after {
+  content: '';
+  display: block;
+  width: 58px;
+  height: 6px;
+  margin-top: 17px;
+  border-radius: 10px;
+  background: var(--verde);
+}
+
+/* Mensagens e estado vazio */
+.collection-section > p[role="status"],
+.collection-section > p[role="alert"] {
+  margin: 24px 0;
+  padding: 15px 18px;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 14px;
+}
+
+.collection-section > p:not([role]) {
+  max-width: 620px;
+}
+
+/* Espaçamento dos álbuns */
+.collection-section .album-grid {
+  margin-top: 32px;
+}
+
+@media (max-width: 650px) {
+  .collection-section {
+    padding-bottom: 30px;
+  }
+
+  .collection-section > h1 {
+    letter-spacing: -1.5px;
+  }
+}

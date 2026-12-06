@@ -57,15 +57,16 @@ async function criarAlbum(album) {
 
     // Insere o álbum. O índice único impede duplicatas.
     const insercao = await client.query(
-      `INSERT INTO albuns (titulo, artista_id, ano, genero, capa_url)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO albuns (titulo, artista_id, ano, genero, capa_url, usuario_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id`,
       [
         album.titulo.trim(),
         artistaId,
         album.ano || null,
         album.genero?.trim() || null,
-        album.capa_url?.trim() || null
+        album.capa_url?.trim() || null,
+        album.usuario_id
       ]
     );
 
@@ -127,7 +128,20 @@ async function atualizarCapa(id, capaUrl) {
   return resultado.rowCount > 0;
 }
 
+// Conta quantos álbuns foram cadastrados pelo usuário.
+async function contarAlbunsPorUsuario(usuarioId) {
+  const resultado = await pool.query(
+    `SELECT COUNT(*) AS total
+     FROM albuns
+     WHERE usuario_id = $1`,
+    [usuarioId]
+  );
+
+  return Number(resultado.rows[0].total);
+}
+
 module.exports = {
+  contarAlbunsPorUsuario,
   listarAlbuns,
   criarAlbum,
   listarAlbunsSemCapa,
