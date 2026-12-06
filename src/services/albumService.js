@@ -144,7 +144,7 @@ async function criarAlbum(album, usuarioId) {
   return albumRepository.criarAlbum({
     titulo: titulo.trim(),
     artista: artista.trim(),
-    ano: ano === '' || ano === undefined ? null : Number(ano),
+    ano: ano === '' || ano === undefined || ano === null ? null : Number(ano),
     genero: genero?.trim() || null,
     capa_url: capaFinal,
     usuario_id: usuarioId

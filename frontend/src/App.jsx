@@ -24,6 +24,7 @@ function App() {
 
   const [pagina, setPagina] = useState('Início')
   const [albuns, setAlbuns] = useState([])
+  const [albunsExplorar, setAlbunsExplorar] = useState([])
   const [albunsDestaque, setAlbunsDestaque] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
@@ -42,9 +43,11 @@ function App() {
 
   const [escutas, setEscutas] = useState([])
   const [carregandoEscutas, setCarregandoEscutas] = useState(false)
+  const [erroCarregarEscutas, setErroCarregarEscutas] = useState("")
 
   const [avaliacoes, setAvaliacoes] = useState([])
   const [carregandoAvaliacoes, setCarregandoAvaliacoes] = useState(false)
+  const [erroCarregarAvaliacoes, setErroCarregarAvaliacoes] = useState("")
   const [albumAvaliando, setAlbumAvaliando] = useState('')
   const [notaSelecionada, setNotaSelecionada] = useState(0)
   const [comentarioAvaliacao, setComentarioAvaliacao] = useState('')
@@ -114,7 +117,8 @@ function App() {
       }
 
       const listaAlbuns = dados.albuns || []
-      setAlbuns(listaAlbuns)
+      if (!termo.trim()) setAlbuns(listaAlbuns)
+      setAlbunsExplorar(listaAlbuns)
 
       setAlbunsDestaque((atuais) => {
         if (atuais !== null) return atuais
@@ -138,7 +142,7 @@ function App() {
   // Busca as escutas do usuário autenticado.
   const buscarEscutas = useCallback(async () => {
     setCarregandoEscutas(true)
-    setErroEscutas('')
+    setErroCarregarEscutas('')
 
     try {
       const resposta = await fetch('/api/escutas/minhas', {
@@ -155,7 +159,7 @@ function App() {
 
       setEscutas(dados.escutas || [])
     } catch (erro) {
-      setErroEscutas(erro.message || 'Erro ao carregar suas escutas.')
+      setErroCarregarEscutas(erro.message || 'Erro ao carregar suas escutas.')
     } finally {
       setCarregandoEscutas(false)
     }
@@ -164,7 +168,7 @@ function App() {
   // Busca as avaliações do usuário autenticado.
   const buscarAvaliacoes = useCallback(async () => {
     setCarregandoAvaliacoes(true)
-    setErroAvaliacao('')
+    setErroCarregarAvaliacoes('')
 
     try {
       const resposta = await fetch('/api/avaliacoes/minhas', {
@@ -181,7 +185,7 @@ function App() {
 
       setAvaliacoes(dados.avaliacoes || [])
     } catch (erro) {
-      setErroAvaliacao(erro.message || 'Erro ao carregar suas avaliações.')
+      setErroCarregarAvaliacoes(erro.message || 'Erro ao carregar suas avaliações.')
     } finally {
       setCarregandoAvaliacoes(false)
     }
@@ -469,6 +473,43 @@ function App() {
     }
   }
 
+  // Exclui a avaliação de um álbum.
+  async function excluirAvaliacao(albumId) {
+    if (!window.confirm('Deseja realmente excluir esta avaliação?')) return
+
+    setSalvandoAvaliacao(true)
+    setErroAvaliacao('')
+    setMensagemAvaliacao('')
+
+    try {
+      const resposta = await fetch(`/api/avaliacoes/${albumId}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${sessao.token}`,
+        },
+      })
+
+      if (!resposta.ok) {
+        const dados = await resposta.json()
+        throw new Error(dados.message || 'Não foi possível excluir a avaliação.')
+      }
+
+      await buscarAvaliacoes()
+
+      if (Number(albumAvaliando) === Number(albumId)) {
+        setAlbumAvaliando('')
+        setNotaSelecionada(0)
+        setComentarioAvaliacao('')
+      }
+
+      setMensagemAvaliacao('Avaliação excluída com sucesso!')
+    } catch (erro) {
+      setErroAvaliacao(erro.message || 'Erro ao excluir a avaliação.')
+    } finally {
+      setSalvandoAvaliacao(false)
+    }
+  }
+
   if (!sessao) {
     return <Auth onLogin={setSessao} />
   }
@@ -623,7 +664,9 @@ function App() {
   <h2>Suas avaliações</h2>
 </div>
 
-{carregandoAvaliacoes ? (
+{erroCarregarAvaliacoes ? (
+  <p role="alert">{erroCarregarAvaliacoes}</p>
+) : carregandoAvaliacoes ? (
   <p>Carregando suas avaliações...</p>
 ) : avaliacoes.length === 0 ? (
   <p>Você ainda não avaliou nenhum álbum.</p>
@@ -656,6 +699,14 @@ function App() {
           {avaliacao.comentario && (
             <p>{avaliacao.comentario}</p>
           )}
+
+          <button
+            type="button"
+            onClick={() => excluirAvaliacao(avaliacao.album_id)}
+            disabled={salvandoAvaliacao}
+          >
+            Excluir avaliação
+          </button>
         </div>
       </article>
     ))}
@@ -666,7 +717,9 @@ function App() {
                 <h2>Suas escutas</h2>
               </div>
 
-              {carregandoEscutas ? (
+              {erroCarregarEscutas ? (
+  <p role="alert">{erroCarregarEscutas}</p>
+) : carregandoEscutas ? (
                 <p>Carregando seu diário...</p>
               ) : escutas.length === 0 ? (
                 <p>Seu diário ainda está vazio. Registre sua primeira escuta!</p>
@@ -954,7 +1007,7 @@ function App() {
 
                 {erro && <p role="alert">{erro}</p>}
 
-                {!carregando && !erro && albuns.length === 0 && (
+                {!carregando && !erro && (pagina === "Explorar" ? albunsExplorar.length === 0 : albuns.length === 0) && (
                   <p>
                     {termoBusca
                       ? 'Nenhum álbum encontrado para essa pesquisa.'
@@ -971,7 +1024,7 @@ function App() {
                 )}
 
                 <div className="album-grid">
-                  {(pagina === 'Explorar' ? albuns : (albunsDestaque || [])).map((album) => (
+                  {(pagina === 'Explorar' ? albunsExplorar : (albunsDestaque || [])).map((album) => (
                     <article className="album-card" key={album.id}>
                       <div className="album-cover">
                         <img

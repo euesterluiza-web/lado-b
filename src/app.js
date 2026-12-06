@@ -1,6 +1,6 @@
 const express = require('express');
+const path = require('path');
 const helmet = require('helmet');
-const cors = require('cors');
 const authRoutes = require('./routes/authRoutes');
 const errorHandler = require('./middlewares/errorHandler');
 const protectedRoutes = require('./routes/protectedRoutes');
@@ -15,8 +15,6 @@ const app = express();
 // Protege a aplicação com cabeçalhos HTTP.
 app.use(helmet());
 
-// Permite requisições do próprio frontend.
-app.use(cors());
 
 // Permite receber dados em formato JSON.
 app.use(express.json());
@@ -39,5 +37,13 @@ app.get('/api/health', (req, res) => {
 app.use('/api/admin', adminRoutes);
 
 // Centraliza o tratamento de erros das rotas.
+const frontendDist = path.join(__dirname, '..', 'frontend', 'dist');
+app.use(express.static(frontendDist));
+
+app.get('/{*splat}', (req, res, next) => {
+  if (req.path.startsWith('/api/')) return next();
+  res.sendFile(path.join(frontendDist, 'index.html'));
+});
+
 app.use(errorHandler);
 module.exports = app;

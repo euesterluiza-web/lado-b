@@ -1,8 +1,20 @@
 const express = require('express');
+const { rateLimit } = require('express-rate-limit');
 
 const authService = require('../services/authService');
 
 const router = express.Router();
+
+// Limita tentativas de login para reduzir ataques de força bruta.
+const limitarLogin = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    message: 'Muitas tentativas de login. Tente novamente em 15 minutos.'
+  }
+});
 
 // Cadastra um novo usuário.
 router.post('/cadastro', async (req, res, next) => {
@@ -19,7 +31,7 @@ router.post('/cadastro', async (req, res, next) => {
 });
 
 // Realiza o login de um usuário.
-router.post('/login', async (req, res, next) => {
+router.post('/login', limitarLogin, async (req, res, next) => {
   try {
     const resultado = await authService.loginUsuario(req.body);
 
