@@ -1174,3 +1174,48 @@
     height: 82px;
   }
 }
+
+/* Ação de remoção das avaliações */
+.rating-delete-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 13px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--texto-suave);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.rating-delete-action svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rating-delete-action:hover {
+  background: #eee8dc;
+  border-color: #cfc5b5;
+  color: var(--grafite);
+}
+
+.rating-delete-action:focus-visible {
+  outline: 2px solid var(--azul);
+  outline-offset: 3px;
+}
+
+.rating-delete-action:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}

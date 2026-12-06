@@ -63,6 +63,8 @@ function App() {
   const [erroColecao, setErroColecao] = useState('')
   const [mensagemColecao, setMensagemColecao] = useState('')
   const [albumSalvando, setAlbumSalvando] = useState(null)
+  const [erroExclusaoAlbum, setErroExclusaoAlbum] = useState('')
+  const [mensagemExclusaoAlbum, setMensagemExclusaoAlbum] = useState('')
   const [erroEscutas, setErroEscutas] = useState('')
   const [albumSelecionado, setAlbumSelecionado] = useState('')
   const [observacaoEscuta, setObservacaoEscuta] = useState('')
@@ -510,6 +512,38 @@ function App() {
     }
   }
 
+  // Exclui um álbum do catálogo, com permissão exclusiva de administrador.
+  async function excluirAlbum(album) {
+    if (!window.confirm(`Deseja excluir o álbum "${album.titulo}" do catálogo compartilhado?`)) return
+
+    setAlbumSalvando(album.id)
+    setErroExclusaoAlbum('')
+    setMensagemExclusaoAlbum('')
+
+    try {
+      const resposta = await fetch(`/api/albuns/${album.id}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${sessao.token}`,
+        },
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        throw new Error(dados.message || 'Não foi possível excluir o álbum.')
+      }
+
+      await buscarAlbuns(termoBusca, false)
+      setAlbunsDestaque((atuais) => atuais ? atuais.filter((item) => item.id !== album.id) : atuais)
+      setMensagemExclusaoAlbum(dados.mensagem || 'Álbum excluído com sucesso!')
+    } catch (erro) {
+      setErroExclusaoAlbum(erro.message || 'Erro ao excluir o álbum.')
+    } finally {
+      setAlbumSalvando(null)
+    }
+  }
+
   if (!sessao) {
     return <Auth onLogin={setSessao} />
   }
@@ -702,10 +736,14 @@ function App() {
 
           <button
             type="button"
+            className="rating-delete-action"
             onClick={() => excluirAvaliacao(avaliacao.album_id)}
             disabled={salvandoAvaliacao}
           >
-            Excluir avaliação
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v6m4-6v6" />
+            </svg>
+            Remover avaliação
           </button>
         </div>
       </article>
@@ -1023,6 +1061,14 @@ function App() {
                   <p role="alert">{erroColecao}</p>
                 )}
 
+                {pagina === 'Explorar' && mensagemExclusaoAlbum && (
+                  <p role="status">{mensagemExclusaoAlbum}</p>
+                )}
+
+                {pagina === 'Explorar' && erroExclusaoAlbum && (
+                  <p role="alert">{erroExclusaoAlbum}</p>
+                )}
+
                 <div className="album-grid">
                   {(pagina === 'Explorar' ? albunsExplorar : (albunsDestaque || [])).map((album) => (
                     <article className="album-card" key={album.id}>
@@ -1052,6 +1098,20 @@ function App() {
                             : 'Adicionar à minha coleção'}
                         </button>
                       )}
+
+                      {pagina === 'Explorar' &&
+                        sessao.usuario.papel === 'administrador' && (
+                          <button
+                            className="collection-action collection-action--remove"
+                            type="button"
+                            onClick={() => excluirAlbum(album)}
+                            disabled={albumSalvando === album.id}
+                          >
+                            {albumSalvando === album.id
+                              ? 'Excluindo...'
+                              : 'Excluir álbum do catálogo'}
+                          </button>
+                        )}
                     </article>
                   ))}
                 </div>

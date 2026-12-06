@@ -34,20 +34,24 @@ async function buscarCapaAlbum(titulo, artista) {
     const resultados = dados.results || [];
 
     const tituloNormalizado = normalizarTexto(titulo);
-    const artistaNormalizado = normalizarTexto(artista);
+    const partesArtista = artista
+      .split(/\s+(?:e|&)\s+/i)
+      .map(normalizarTexto)
+      .filter(Boolean);
 
     const correspondeTitulo = (resultado) =>
       normalizarTexto(resultado.collectionName || '') === tituloNormalizado;
 
-    const albumEncontrado =
-      resultados.find((resultado) =>
-        correspondeTitulo(resultado) &&
-        normalizarTexto(resultado.artistName || '') === artistaNormalizado
-      ) ||
-      resultados.find((resultado) =>
-        correspondeTitulo(resultado) &&
-        normalizarTexto(resultado.artistName || '').startsWith(artistaNormalizado)
-      );
+    const correspondeArtista = (resultado) => {
+      const artistaResultado = normalizarTexto(resultado.artistName || '');
+
+      return partesArtista.length > 0 &&
+        partesArtista.every((parte) => artistaResultado.includes(parte));
+    };
+
+    const albumEncontrado = resultados.find((resultado) =>
+      correspondeTitulo(resultado) && correspondeArtista(resultado)
+    );
     return albumEncontrado?.artworkUrl100 || null;
   } catch (erro) {
     console.error('Não foi possível buscar a capa do álbum:', erro.message);
@@ -182,9 +186,40 @@ async function atualizarCapasPendentes() {
   };
 }
 
+/**
+ * Exclui um álbum do catálogo quando não existem registros vinculados.
+ * @param {number|string} albumId
+ * @returns {Promise<void>}
+ */
+async function excluirAlbum(albumId) {
+  const id = Number(albumId);
+
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new AppError('Identificador de álbum inválido.', 400);
+  }
+
+  try {
+    const excluido = await albumRepository.excluirAlbum(id);
+
+    if (!excluido) {
+      throw new AppError('Álbum não encontrado.', 404);
+    }
+  } catch (erro) {
+    if (erro.code === '23503') {
+      throw new AppError(
+        'Este álbum não pode ser excluído porque possui escutas, avaliações ou itens em coleções.',
+        409
+      );
+    }
+
+    throw erro;
+  }
+}
+
 module.exports = {
   listarAlbuns,
   contarAlbunsPorUsuario,
   criarAlbum,
-  atualizarCapasPendentes
+  atualizarCapasPendentes,
+  excluirAlbum
 };

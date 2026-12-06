@@ -140,10 +140,23 @@ async function contarAlbunsPorUsuario(usuarioId) {
   return Number(resultado.rows[0].total);
 }
 
+// Exclui um álbum somente quando não existem registros vinculados.
+async function excluirAlbum(id) {
+  const resultado = await pool.query(
+    `DELETE FROM albuns
+     WHERE id = $1
+     RETURNING id`,
+    [id]
+  );
+
+  return resultado.rowCount > 0;
+}
+
 module.exports = {
   contarAlbunsPorUsuario,
   listarAlbuns,
   criarAlbum,
   listarAlbunsSemCapa,
-  atualizarCapa
+  atualizarCapa,
+  excluirAlbum
 };

@@ -3,6 +3,7 @@ const express = require('express');
 
 const albumService = require('../services/albumService');
 const authMiddleware = require('../middlewares/authMiddleware');
+const adminMiddleware = require('../middlewares/adminMiddleware');
 
 const router = express.Router();
 
@@ -41,6 +42,19 @@ router.post('/', authMiddleware, async (req, res, next) => {
     res.status(201).json({
       mensagem: 'Álbum cadastrado com sucesso!',
       album
+    });
+  } catch (erro) {
+    next(erro);
+  }
+});
+
+// Exclui um álbum do catálogo. Acesso exclusivo de administradores.
+router.delete('/:id', authMiddleware, adminMiddleware, async (req, res, next) => {
+  try {
+    await albumService.excluirAlbum(req.params.id);
+
+    res.status(200).json({
+      mensagem: 'Álbum excluído com sucesso!'
     });
   } catch (erro) {
     next(erro);
