@@ -7,6 +7,7 @@ const protectedRoutes = require('./routes/protectedRoutes');
 const albumRoutes = require('./routes/albumRoutes');
 const escutaRoutes = require('./routes/escutaRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const colecaoRoutes = require('./routes/colecaoRoutes');
 
 const app = express();
 
@@ -21,6 +22,7 @@ app.use(express.json());
 app.use('/api/auth', authRoutes);
 app.use('/api/albuns', albumRoutes);
 app.use('/api/escutas', escutaRoutes);
+app.use('/api/colecao', colecaoRoutes);
 app.use('/api/protegido', protectedRoutes);
 
 // Rota inicial para verificar se a API está funcionando.

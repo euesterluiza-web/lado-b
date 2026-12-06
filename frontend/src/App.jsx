@@ -24,6 +24,7 @@ function App() {
 
   const [pagina, setPagina] = useState('Início')
   const [albuns, setAlbuns] = useState([])
+  const [albunsDestaque, setAlbunsDestaque] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [termoBusca, setTermoBusca] = useState('')
@@ -41,6 +42,15 @@ function App() {
 
   const [escutas, setEscutas] = useState([])
   const [carregandoEscutas, setCarregandoEscutas] = useState(false)
+
+  const [colecao, setColecao] = useState([])
+  const [totalAlbunsAdicionados, setTotalAlbunsAdicionados] = useState(0)
+  const [carregandoPerfil, setCarregandoPerfil] = useState(false)
+  const [erroPerfil, setErroPerfil] = useState('')
+  const [carregandoColecao, setCarregandoColecao] = useState(false)
+  const [erroColecao, setErroColecao] = useState('')
+  const [mensagemColecao, setMensagemColecao] = useState('')
+  const [albumSalvando, setAlbumSalvando] = useState(null)
   const [erroEscutas, setErroEscutas] = useState('')
   const [albumSelecionado, setAlbumSelecionado] = useState('')
   const [observacaoEscuta, setObservacaoEscuta] = useState('')
@@ -94,7 +104,21 @@ function App() {
         throw new Error(dados.message || 'Não foi possível carregar os álbuns.')
       }
 
-      setAlbuns(dados.albuns || [])
+      const listaAlbuns = dados.albuns || []
+      setAlbuns(listaAlbuns)
+
+      setAlbunsDestaque((atuais) => {
+        if (atuais !== null) return atuais
+
+        const embaralhados = [...listaAlbuns]
+
+        for (let i = embaralhados.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1))
+          ;[embaralhados[i], embaralhados[j]] = [embaralhados[j], embaralhados[i]]
+        }
+
+        return embaralhados.slice(0, 3)
+      })
     } catch (erro) {
       setErro(erro.message || 'Erro ao conectar com o servidor.')
     } finally {
@@ -128,6 +152,117 @@ function App() {
     }
   }, [sessao])
 
+  // Busca a coleção pessoal do usuário autenticado.
+  const buscarColecao = useCallback(async () => {
+    setCarregandoColecao(true)
+    setErroColecao('')
+
+    try {
+      const resposta = await fetch('/api/colecao/minha', {
+        headers: {
+          Authorization: `Bearer ${sessao.token}`,
+        },
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        throw new Error(dados.message || 'Não foi possível carregar sua coleção.')
+      }
+
+      setColecao(dados.albuns || [])
+    } catch (erro) {
+      setErroColecao(erro.message || 'Erro ao carregar sua coleção.')
+    } finally {
+      setCarregandoColecao(false)
+    }
+  }, [sessao])
+
+  // Busca a quantidade de álbuns cadastrados pelo usuário.
+  const buscarTotalAlbunsAdicionados = useCallback(async () => {
+    setCarregandoPerfil(true)
+    setErroPerfil('')
+
+    try {
+      const resposta = await fetch('/api/albuns/meus/total', {
+        headers: {
+          Authorization: `Bearer ${sessao.token}`,
+        },
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        throw new Error(dados.message || 'Não foi possível carregar seu perfil.')
+      }
+
+      setTotalAlbunsAdicionados(dados.total || 0)
+    } catch (erro) {
+      setErroPerfil(erro.message || 'Erro ao carregar seu perfil.')
+    } finally {
+      setCarregandoPerfil(false)
+    }
+  }, [sessao])
+
+  // Adiciona um álbum à coleção pessoal.
+  async function adicionarAlbumColecao(albumId) {
+    setAlbumSalvando(albumId)
+    setErroColecao('')
+    setMensagemColecao('')
+
+    try {
+      const resposta = await fetch('/api/colecao', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessao.token}`,
+        },
+        body: JSON.stringify({ album_id: albumId }),
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        throw new Error(dados.message || 'Não foi possível salvar o álbum.')
+      }
+
+      setMensagemColecao(dados.mensagem || 'Álbum adicionado à sua coleção!')
+      await buscarColecao()
+    } catch (erro) {
+      setErroColecao(erro.message || 'Erro ao salvar o álbum.')
+    } finally {
+      setAlbumSalvando(null)
+    }
+  }
+
+  // Remove um álbum da coleção pessoal.
+  async function removerAlbumColecao(albumId) {
+    setAlbumSalvando(albumId)
+    setErroColecao('')
+    setMensagemColecao('')
+
+    try {
+      const resposta = await fetch(`/api/colecao/${albumId}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${sessao.token}`,
+        },
+      })
+
+      if (!resposta.ok) {
+        const dados = await resposta.json()
+        throw new Error(dados.message || 'Não foi possível remover o álbum.')
+      }
+
+      setMensagemColecao('Álbum removido da sua coleção.')
+      await buscarColecao()
+    } catch (erro) {
+      setErroColecao(erro.message || 'Erro ao remover o álbum.')
+    } finally {
+      setAlbumSalvando(null)
+    }
+  }
+
   // Carrega o catálogo quando existe uma sessão.
   useEffect(() => {
     if (sessao?.token) {
@@ -135,12 +270,28 @@ function App() {
     }
   }, [sessao, buscarAlbuns])
 
+  // Carrega a coleção quando o usuário acessa a página.
+  useEffect(() => {
+    if (sessao?.token && pagina === 'Minha coleção') {
+      buscarColecao()
+    }
+  }, [sessao, pagina, buscarColecao])
+
   // Carrega o diário quando o usuário acessa a página.
   useEffect(() => {
     if (sessao?.token && pagina === 'Meu diário') {
       buscarEscutas()
     }
   }, [sessao, pagina, buscarEscutas])
+
+  // Carrega os dados do perfil quando o usuário acessa a página.
+  useEffect(() => {
+    if (sessao?.token && pagina === 'Meu perfil') {
+      buscarTotalAlbunsAdicionados()
+      buscarEscutas()
+      buscarColecao()
+    }
+  }, [sessao, pagina, buscarTotalAlbunsAdicionados, buscarEscutas, buscarColecao])
 
   // Cadastra um novo álbum no catálogo.
   async function cadastrarAlbum(evento) {
@@ -243,8 +394,6 @@ function App() {
         </a>
 
         <div className="topbar-actions">
-          <button className="icon-button" aria-label="Pesquisar">⌕</button>
-          <button className="icon-button" aria-label="Notificações">♧</button>
           <div className="avatar">
             {sessao.usuario.nome.charAt(0).toUpperCase()}
           </div>
@@ -266,15 +415,10 @@ function App() {
               {item.nome}
             </button>
           ))}
-
-          <div className="sidebar-note">
-            <p>“A vida também acontece entre uma faixa e outra.”</p>
-            <span>UM PENSAMENTO LADO B</span>
-          </div>
         </aside>
 
         <main className="content">
-           {pagina === 'Meu diário' ? (
+          {pagina === 'Meu diário' ? (
             <section className="diary-section">
               <div className="eyebrow">SUAS MEMÓRIAS MUSICAIS</div>
               <h1>Meu diário</h1>
@@ -346,198 +490,318 @@ function App() {
                 </div>
               )}
             </section>
+          ) : pagina === 'Minha coleção' ? (
+            <section className="albums-section collection-section">
+              <div className="eyebrow">SEUS ÁLBUNS FAVORITOS</div>
+              <h1>Minha coleção</h1>
+              <p>Um espaço para guardar os álbuns que fazem parte da sua história.</p>
+
+              {mensagemColecao && <p role="status">{mensagemColecao}</p>}
+              {erroColecao && <p role="alert">{erroColecao}</p>}
+
+              {carregandoColecao ? (
+                <p>Carregando sua coleção...</p>
+              ) : colecao.length === 0 ? (
+                <p>Sua coleção ainda está vazia. Explore o catálogo e salve seus primeiros álbuns!</p>
+              ) : (
+                <div className="album-grid">
+                  {colecao.map((album) => (
+                    <article className="album-card" key={album.id}>
+                      <div className="album-cover">
+                        <img
+                          src={album.capa_url || `https://placehold.co/500x500/e8b5a8/242323?text=${encodeURIComponent(album.titulo)}`}
+                          alt={`Capa de ${album.titulo}`}
+                        />
+                      </div>
+
+                      <div className="album-title">{album.titulo}</div>
+                      <div className="album-artist">{album.artista}</div>
+
+                      <span className="album-year">
+                        {album.ano || 'Ano desconhecido'} · {album.genero || 'Gênero não informado'}
+                      </span>
+
+                      <button
+                        className="collection-action collection-action--remove"
+                        type="button"
+                        onClick={() => removerAlbumColecao(album.album_id)}
+                        disabled={albumSalvando === album.album_id}
+                      >
+                        {albumSalvando === album.album_id ? 'Removendo...' : 'Remover da coleção'}
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          ) : pagina === 'Meu perfil' ? (
+            <section className="profile-section">
+              <div className="eyebrow">SEU ESPAÇO NO LADO B</div>
+              <h1>Meu perfil</h1>
+              <p>Um retrato da sua trajetória musical por aqui.</p>
+
+              <div className="profile-account">
+                <h2>{sessao.usuario.nome}</h2>
+                <p>{sessao.usuario.email}</p>
+                <span>
+                  {sessao.usuario.papel === 'administrador'
+                    ? 'Administrador'
+                    : 'Ouvinte'}
+                </span>
+              </div>
+
+              <div className="profile-stats">
+                <article className="profile-stat">
+                  <span>Álbuns adicionados</span>
+                  <strong>
+                    {carregandoPerfil ? '...' : totalAlbunsAdicionados}
+                  </strong>
+                </article>
+
+                <article className="profile-stat">
+                  <span>Escutas registradas</span>
+                  <strong>
+                    {carregandoEscutas ? '...' : escutas.length}
+                  </strong>
+                </article>
+
+                <article className="profile-stat">
+                  <span>Álbuns na coleção</span>
+                  <strong>
+                    {carregandoColecao ? '...' : colecao.length}
+                  </strong>
+                </article>
+              </div>
+
+              {erroPerfil && <p role="alert">{erroPerfil}</p>}
+              {erroEscutas && <p role="alert">{erroEscutas}</p>}
+              {erroColecao && <p role="alert">{erroColecao}</p>}
+            </section>
           ) : (
             <>
-          <section className="welcome">
-            <div className="eyebrow">SEU ESPAÇO, SUA TRILHA SONORA</div>
-            <h1>
-              Oi, {sessao.usuario.nome.split(' ')[0]}! <span>Que bom ter você aqui.</span>
-            </h1>
-            <p>Guarde os sons, sentimentos e histórias que acompanham você.</p>
-          </section>
-
-          <section className="record-banner">
-            <div>
-              <h2>O que você está ouvindo?</h2>
-              <p>Transforme uma escuta em uma memória.</p>
-            </div>
-            <button className="record-button" onClick={() => setPagina('Meu diário')}>
-              + Registrar escuta
-            </button>
-          </section>
-
-          <section className="stats-section">
-            <div className="section-heading">
-              <h2>Seu universo musical</h2>
-            </div>
-
-            <div className="stats-grid">
-              <div className="stat-card">
-                <span className="stat-number">00</span>
-                <span className="stat-label">Álbuns ouvidos</span>
-              </div>
-              <div className="stat-card">
-                <span className="stat-number">00</span>
-                <span className="stat-label">Escutas registradas</span>
-              </div>
-              <div className="stat-card">
-                <span className="stat-number">00</span>
-                <span className="stat-label">Avaliações feitas</span>
-              </div>
-            </div>
-          </section>
-
-          <section className="albums-section">
-            <div className="section-heading">
-              <h2>
-                {pagina === 'Explorar' ? 'Explore o catálogo' : 'Álbuns para descobrir'}
-              </h2>
-
               {pagina !== 'Explorar' && (
-                <button className="section-link" onClick={() => setPagina('Explorar')}>
-                  VER CATÁLOGO →
-                </button>
+                <>
+                  <section className="welcome">
+                    <div className="eyebrow">SEU ESPAÇO, SUA TRILHA SONORA</div>
+                    <h1>
+                      Oi, {sessao.usuario.nome.split(' ')[0]}! <span>Que bom ter você aqui.</span>
+                    </h1>
+                    <p className="welcome-quote">
+                      “A vida também acontece entre uma faixa e outra.”
+                    </p>
+                    <p>
+                      Descubra álbuns, registre suas escutas e guarde as histórias
+                      que a música faz parte.
+                    </p>
+                  </section>
+
+                  <section className="record-banner">
+                    <div>
+                      <h2>Tem algum álbum na cabeça?</h2>
+                      <p>Explore o catálogo e encontre sua próxima descoberta.</p>
+                    </div>
+                    <button
+                      className="record-button"
+                      onClick={() => setPagina('Explorar')}
+                    >
+                      Explorar álbuns →
+                    </button>
+                  </section>
+
+                  <section className="home-shortcuts">
+                    <button
+                      className="home-shortcut"
+                      onClick={() => setPagina('Meu diário')}
+                    >
+                      <span>✎</span>
+                      <strong>Meu diário</strong>
+                      <small>Suas escutas e memórias</small>
+                    </button>
+
+                    <button
+                      className="home-shortcut"
+                      onClick={() => setPagina('Minha coleção')}
+                    >
+                      <span>▤</span>
+                      <strong>Minha coleção</strong>
+                      <small>Álbuns que você guardou</small>
+                    </button>
+                  </section>
+                </>
               )}
-            </div>
 
-            {pagina === 'Explorar' && (
-              <>
-                <form
-                  className="search-form"
-                  onSubmit={(evento) => {
-                    evento.preventDefault()
-                    buscarAlbuns(termoBusca)
-                  }}
-                >
-                  <input
-                    type="search"
-                    placeholder="Pesquise por álbum ou artista..."
-                    value={termoBusca}
-                    onChange={(evento) => setTermoBusca(evento.target.value)}
-                  />
+              <section className="albums-section">
+                <div className="section-heading">
+                  <h2>
+                    {pagina === 'Explorar' ? 'Explore o catálogo' : 'Álbuns para descobrir'}
+                  </h2>
 
-                  <button type="submit">Pesquisar</button>
-                </form>
+                  {pagina !== 'Explorar' && (
+                    <button className="section-link" onClick={() => setPagina('Explorar')}>
+                      VER CATÁLOGO →
+                    </button>
+                  )}
+                </div>
 
-                <button
-                  type="button"
-                  className="record-button"
-                  onClick={() => {
-                    setMostrarFormulario(!mostrarFormulario)
-                    setErroCadastro('')
-                    setMensagemCadastro('')
-                  }}
-                >
-                  {mostrarFormulario ? 'Cancelar cadastro' : '+ Cadastrar álbum'}
-                </button>
+                {pagina === 'Explorar' && (
+                  <>
+                    <form
+                      className="search-form"
+                      onSubmit={(evento) => {
+                        evento.preventDefault()
+                        buscarAlbuns(termoBusca)
+                      }}
+                    >
+                      <input
+                        type="search"
+                        placeholder="Pesquise por álbum ou artista..."
+                        value={termoBusca}
+                        onChange={(evento) => setTermoBusca(evento.target.value)}
+                      />
 
-                {mensagemCadastro && (
-                  <p role="status">{mensagemCadastro}</p>
-                )}
+                      <button type="submit">Pesquisar</button>
+                    </form>
 
-                {mostrarFormulario && (
-                  <form className="search-form" onSubmit={cadastrarAlbum}>
-                    <h3>Contribua com o catálogo</h3>
+                    <button
+                      type="button"
+                      className="record-button"
+                      onClick={() => {
+                        setMostrarFormulario(!mostrarFormulario)
+                        setErroCadastro('')
+                        setMensagemCadastro('')
+                      }}
+                    >
+                      {mostrarFormulario ? 'Cancelar cadastro' : '+ Cadastrar álbum'}
+                    </button>
 
-                    <input
-                      type="text"
-                      placeholder="Nome do álbum"
-                      maxLength={200}
-                      required
-                      value={novoAlbum.titulo}
-                      onChange={(evento) =>
-                        setNovoAlbum({ ...novoAlbum, titulo: evento.target.value })
-                      }
-                    />
-
-                    <input
-                      type="text"
-                      placeholder="Nome do artista"
-                      maxLength={150}
-                      required
-                      value={novoAlbum.artista}
-                      onChange={(evento) =>
-                        setNovoAlbum({ ...novoAlbum, artista: evento.target.value })
-                      }
-                    />
-
-                    <input
-                      type="number"
-                      placeholder="Ano de lançamento (opcional)"
-                      min="1900"
-                      max="2100"
-                      value={novoAlbum.ano}
-                      onChange={(evento) =>
-                        setNovoAlbum({ ...novoAlbum, ano: evento.target.value })
-                      }
-                    />
-
-                    <input
-                      type="text"
-                      placeholder="Gênero musical (opcional)"
-                      maxLength={100}
-                      value={novoAlbum.genero}
-                      onChange={(evento) =>
-                        setNovoAlbum({ ...novoAlbum, genero: evento.target.value })
-                      }
-                    />
-
-                     <input
-                      type="url"
-                      placeholder="URL da capa do álbum (opcional)"
-                      maxLength={2048}
-                      value={novoAlbum.capa_url}
-                      onChange={(evento) =>
-                        setNovoAlbum({ ...novoAlbum, capa_url: evento.target.value })
-                      }
-                    />
-
-                    {erroCadastro && (
-                      <p role="alert">{erroCadastro}</p>
+                    {mensagemCadastro && (
+                      <p role="status">{mensagemCadastro}</p>
                     )}
 
-                    <button type="submit" disabled={salvando}>
-                      {salvando ? 'Cadastrando...' : 'Salvar álbum'}
-                    </button>
-                  </form>
+                    {mostrarFormulario && (
+                      <form className="search-form" onSubmit={cadastrarAlbum}>
+                        <h3>Contribua com o catálogo</h3>
+
+                        <input
+                          type="text"
+                          placeholder="Nome do álbum"
+                          maxLength={200}
+                          required
+                          value={novoAlbum.titulo}
+                          onChange={(evento) =>
+                            setNovoAlbum({ ...novoAlbum, titulo: evento.target.value })
+                          }
+                        />
+
+                        <input
+                          type="text"
+                          placeholder="Nome do artista"
+                          maxLength={150}
+                          required
+                          value={novoAlbum.artista}
+                          onChange={(evento) =>
+                            setNovoAlbum({ ...novoAlbum, artista: evento.target.value })
+                          }
+                        />
+
+                        <input
+                          type="number"
+                          placeholder="Ano de lançamento (opcional)"
+                          min="1900"
+                          max="2100"
+                          value={novoAlbum.ano}
+                          onChange={(evento) =>
+                            setNovoAlbum({ ...novoAlbum, ano: evento.target.value })
+                          }
+                        />
+
+                        <input
+                          type="text"
+                          placeholder="Gênero musical (opcional)"
+                          maxLength={100}
+                          value={novoAlbum.genero}
+                          onChange={(evento) =>
+                            setNovoAlbum({ ...novoAlbum, genero: evento.target.value })
+                          }
+                        />
+
+                        <input
+                          type="url"
+                          placeholder="URL da capa do álbum (opcional)"
+                          maxLength={2048}
+                          value={novoAlbum.capa_url}
+                          onChange={(evento) =>
+                            setNovoAlbum({ ...novoAlbum, capa_url: evento.target.value })
+                          }
+                        />
+
+                        {erroCadastro && (
+                          <p role="alert">{erroCadastro}</p>
+                        )}
+
+                        <button type="submit" disabled={salvando}>
+                          {salvando ? 'Cadastrando...' : 'Salvar álbum'}
+                        </button>
+                      </form>
+                    )}
+                  </>
                 )}
-              </>
-            )}
 
-            {carregando && <p>Carregando álbuns...</p>}
+                {carregando && <p>Carregando álbuns...</p>}
 
-            {erro && <p role="alert">{erro}</p>}
+                {erro && <p role="alert">{erro}</p>}
 
-            {!carregando && !erro && albuns.length === 0 && (
-              <p>
-                {termoBusca
-                  ? 'Nenhum álbum encontrado para essa pesquisa.'
-                  : 'O catálogo ainda não possui álbuns cadastrados.'}
-              </p>
-            )}
+                {!carregando && !erro && albuns.length === 0 && (
+                  <p>
+                    {termoBusca
+                      ? 'Nenhum álbum encontrado para essa pesquisa.'
+                      : 'O catálogo ainda não possui álbuns cadastrados.'}
+                  </p>
+                )}
 
-            <div className="album-grid">
-              {albuns.map((album) => (
-                <article className="album-card" key={album.id}>
-                  <div className="album-cover">
-                    <img
-                      src={album.capa_url || `https://placehold.co/500x500/e8b5a8/242323?text=${encodeURIComponent(album.titulo)}`}
-                      alt={`Capa de ${album.titulo}`}
-                    />
-                  </div>
+                {pagina === 'Explorar' && mensagemColecao && (
+                  <p role="status">{mensagemColecao}</p>
+                )}
 
-                  <div className="album-title">{album.titulo}</div>
-                  <div className="album-artist">{album.artista}</div>
+                {pagina === 'Explorar' && erroColecao && (
+                  <p role="alert">{erroColecao}</p>
+                )}
 
-                  <span className="album-year">
-                    {album.ano || 'Ano desconhecido'} · {album.genero || 'Gênero não informado'}
-                  </span>
-                </article>
-              ))}
-            </div>
-          </section>
-         </>
-        )}
+                <div className="album-grid">
+                  {(pagina === 'Explorar' ? albuns : (albunsDestaque || [])).map((album) => (
+                    <article className="album-card" key={album.id}>
+                      <div className="album-cover">
+                        <img
+                          src={album.capa_url || `https://placehold.co/500x500/e8b5a8/242323?text=${encodeURIComponent(album.titulo)}`}
+                          alt={`Capa de ${album.titulo}`}
+                        />
+                      </div>
+
+                      <div className="album-title">{album.titulo}</div>
+                      <div className="album-artist">{album.artista}</div>
+
+                      <span className="album-year">
+                        {album.ano || 'Ano desconhecido'} · {album.genero || 'Gênero não informado'}
+                      </span>
+
+                      {pagina === 'Explorar' && (
+                        <button
+                          className="collection-action collection-action--add"
+                          type="button"
+                          onClick={() => adicionarAlbumColecao(album.id)}
+                          disabled={albumSalvando === album.id}
+                        >
+                          {albumSalvando === album.id
+                            ? 'Salvando...'
+                            : 'Adicionar à minha coleção'}
+                        </button>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              </section>
+            </>
+          )}
         </main>
       </div>
 

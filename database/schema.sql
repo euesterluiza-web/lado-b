@@ -15,7 +15,8 @@ CREATE TABLE usuarios (
 -- Armazena os artistas presentes no catálogo musical.
 CREATE TABLE artistas (
     id SERIAL PRIMARY KEY,
-    nome VARCHAR(150) NOT NULL UNIQUE
+    nome VARCHAR(150) NOT NULL UNIQUE,
+    nome_normalizado TEXT
 );
 
 -- Armazena os álbuns disponíveis no catálogo.
@@ -27,12 +28,61 @@ CREATE TABLE albuns (
     genero VARCHAR(100),
     capa_url TEXT,
     criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    usuario_id INTEGER,
+    titulo_normalizado TEXT,
 
     CONSTRAINT fk_albuns_artistas
         FOREIGN KEY (artista_id)
         REFERENCES artistas(id)
-        ON DELETE RESTRICT
+        ON DELETE RESTRICT,
+
+    CONSTRAINT fk_albuns_usuarios
+        FOREIGN KEY (usuario_id)
+        REFERENCES usuarios(id)
+        ON DELETE SET NULL
 );
+
+
+
+-- Normaliza nomes e títulos para proteger o catálogo contra duplicatas.
+CREATE OR REPLACE FUNCTION normalizar_artista()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.nome_normalizado :=
+        lower(unaccent('unaccent', btrim(NEW.nome)));
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION normalizar_album()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.titulo_normalizado :=
+        lower(unaccent('unaccent', btrim(NEW.titulo)));
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_normalizar_artista
+BEFORE INSERT OR UPDATE OF nome
+ON artistas
+FOR EACH ROW
+EXECUTE FUNCTION normalizar_artista();
+
+CREATE TRIGGER trg_normalizar_album
+BEFORE INSERT OR UPDATE OF titulo
+ON albuns
+FOR EACH ROW
+EXECUTE FUNCTION normalizar_album();
+
+CREATE UNIQUE INDEX uq_artistas_nome_normalizado
+ON artistas (nome_normalizado);
+
+CREATE UNIQUE INDEX uq_albuns_titulo_artista_normalizado
+ON albuns (titulo_normalizado, artista_id);
+
+CREATE INDEX idx_albuns_usuario
+ON albuns(usuario_id);
 
 -- Registra cada audição realizada por um usuário.
 CREATE TABLE escutas (
@@ -72,5 +122,26 @@ CREATE TABLE avaliacoes (
         ON DELETE RESTRICT,
 
     CONSTRAINT uq_avaliacao_usuario_album
+        UNIQUE (usuario_id, album_id)
+);
+
+-- Armazena os álbuns salvos na coleção pessoal de cada usuário.
+CREATE TABLE colecao (
+    id SERIAL PRIMARY KEY,
+    usuario_id INTEGER NOT NULL,
+    album_id INTEGER NOT NULL,
+    salvo_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_colecao_usuarios
+        FOREIGN KEY (usuario_id)
+        REFERENCES usuarios(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_colecao_albuns
+        FOREIGN KEY (album_id)
+        REFERENCES albuns(id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT uq_colecao_usuario_album
         UNIQUE (usuario_id, album_id)
 );

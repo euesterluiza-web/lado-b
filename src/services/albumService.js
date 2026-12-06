@@ -73,11 +73,18 @@ async function listarAlbuns(termo = '') {
 }
 
 /**
+ * Conta os álbuns cadastrados pelo usuário.
+ */
+async function contarAlbunsPorUsuario(usuarioId) {
+  return albumRepository.contarAlbunsPorUsuario(usuarioId);
+}
+
+/**
  * Valida e cadastra um álbum no catálogo.
  * @param {Object} album
  * @returns {Promise<Object>}
  */
-async function criarAlbum(album) {
+async function criarAlbum(album, usuarioId) {
   if (!album || typeof album !== 'object' || Array.isArray(album)) {
     throw new AppError('Os dados do álbum são inválidos.', 400);
   }
@@ -139,7 +146,8 @@ async function criarAlbum(album) {
     artista: artista.trim(),
     ano: ano === '' || ano === undefined ? null : Number(ano),
     genero: genero?.trim() || null,
-    capa_url: capaFinal
+    capa_url: capaFinal,
+    usuario_id: usuarioId
   });
 }
 
@@ -176,6 +184,7 @@ async function atualizarCapasPendentes() {
 
 module.exports = {
   listarAlbuns,
+  contarAlbunsPorUsuario,
   criarAlbum,
   atualizarCapasPendentes
 };
