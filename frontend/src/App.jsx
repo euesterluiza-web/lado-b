@@ -43,6 +43,15 @@ function App() {
   const [escutas, setEscutas] = useState([])
   const [carregandoEscutas, setCarregandoEscutas] = useState(false)
 
+  const [avaliacoes, setAvaliacoes] = useState([])
+  const [carregandoAvaliacoes, setCarregandoAvaliacoes] = useState(false)
+  const [albumAvaliando, setAlbumAvaliando] = useState('')
+  const [notaSelecionada, setNotaSelecionada] = useState(0)
+  const [comentarioAvaliacao, setComentarioAvaliacao] = useState('')
+  const [salvandoAvaliacao, setSalvandoAvaliacao] = useState(false)
+  const [erroAvaliacao, setErroAvaliacao] = useState('')
+  const [mensagemAvaliacao, setMensagemAvaliacao] = useState('')
+
   const [colecao, setColecao] = useState([])
   const [totalAlbunsAdicionados, setTotalAlbunsAdicionados] = useState(0)
   const [carregandoPerfil, setCarregandoPerfil] = useState(false)
@@ -149,6 +158,32 @@ function App() {
       setErroEscutas(erro.message || 'Erro ao carregar suas escutas.')
     } finally {
       setCarregandoEscutas(false)
+    }
+  }, [sessao])
+
+  // Busca as avaliações do usuário autenticado.
+  const buscarAvaliacoes = useCallback(async () => {
+    setCarregandoAvaliacoes(true)
+    setErroAvaliacao('')
+
+    try {
+      const resposta = await fetch('/api/avaliacoes/minhas', {
+        headers: {
+          Authorization: `Bearer ${sessao.token}`,
+        },
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        throw new Error(dados.message || 'Não foi possível carregar suas avaliações.')
+      }
+
+      setAvaliacoes(dados.avaliacoes || [])
+    } catch (erro) {
+      setErroAvaliacao(erro.message || 'Erro ao carregar suas avaliações.')
+    } finally {
+      setCarregandoAvaliacoes(false)
     }
   }, [sessao])
 
@@ -277,12 +312,13 @@ function App() {
     }
   }, [sessao, pagina, buscarColecao])
 
-  // Carrega o diário quando o usuário acessa a página.
+  // Carrega o diário e as avaliações quando o usuário acessa a página.
   useEffect(() => {
     if (sessao?.token && pagina === 'Meu diário') {
       buscarEscutas()
+      buscarAvaliacoes()
     }
-  }, [sessao, pagina, buscarEscutas])
+  }, [sessao, pagina, buscarEscutas, buscarAvaliacoes])
 
   // Carrega os dados do perfil quando o usuário acessa a página.
   useEffect(() => {
@@ -382,6 +418,57 @@ function App() {
     }
   }
 
+  // Registra ou atualiza a avaliação pessoal de um álbum.
+  async function salvarAvaliacao(evento) {
+    evento.preventDefault()
+
+    if (!albumAvaliando || notaSelecionada < 1 || notaSelecionada > 5) {
+      setErroAvaliacao('Selecione um álbum e uma nota de 1 a 5 estrelas.')
+      return
+    }
+
+    setSalvandoAvaliacao(true)
+    setErroAvaliacao('')
+    setMensagemAvaliacao('')
+
+    const avaliacaoExistente = avaliacoes.find(
+      (avaliacao) => Number(avaliacao.album_id) === Number(albumAvaliando)
+    )
+
+    try {
+      const resposta = await fetch(
+        avaliacaoExistente
+          ? `/api/avaliacoes/${albumAvaliando}`
+          : '/api/avaliacoes',
+        {
+          method: avaliacaoExistente ? 'PUT' : 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sessao.token}`,
+          },
+          body: JSON.stringify({
+            album_id: Number(albumAvaliando),
+            nota: notaSelecionada,
+            comentario: comentarioAvaliacao.trim() || null,
+          }),
+        }
+      )
+
+      const dados = resposta.status === 204 ? {} : await resposta.json()
+
+      if (!resposta.ok) {
+        throw new Error(dados.message || 'Não foi possível salvar sua avaliação.')
+      }
+
+      await buscarAvaliacoes()
+      setMensagemAvaliacao('Sua avaliação foi salva!')
+    } catch (erro) {
+      setErroAvaliacao(erro.message || 'Erro ao salvar sua avaliação.')
+    } finally {
+      setSalvandoAvaliacao(false)
+    }
+  }
+
   if (!sessao) {
     return <Auth onLogin={setSessao} />
   }
@@ -458,6 +545,122 @@ function App() {
                   {salvandoEscuta ? 'Registrando...' : 'Registrar escuta'}
                 </button>
               </form>
+
+              <form className="diary-form rating-form" onSubmit={salvarAvaliacao}>
+                <h2>Avalie um álbum</h2>
+                <p>Que nota essa obra merece na sua história?</p>
+
+                <label>
+                  Álbum
+                  <select
+                    required
+                    value={albumAvaliando}
+                    onChange={(evento) => {
+                      const id = evento.target.value
+                      const existente = avaliacoes.find(
+                        (avaliacao) => Number(avaliacao.album_id) === Number(id)
+                      )
+
+                      setAlbumAvaliando(id)
+                      setNotaSelecionada(existente?.nota || 0)
+                      setComentarioAvaliacao(existente?.comentario || '')
+                      setErroAvaliacao('')
+                      setMensagemAvaliacao('')
+                    }}
+                  >
+                    <option value="">Selecione um álbum</option>
+                    {albuns.map((album) => (
+                      <option key={album.id} value={album.id}>
+                        {album.titulo} — {album.artista}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="rating-stars" role="group" aria-label="Nota do álbum">
+                  {[1, 2, 3, 4, 5].map((nota) => (
+                    <button
+                      key={nota}
+                      type="button"
+                      className={nota <= notaSelecionada ? 'star-button selected' : 'star-button'}
+                      onClick={() => setNotaSelecionada(nota)}
+                      aria-label={`${nota} ${nota === 1 ? 'estrela' : 'estrelas'}`}
+                      aria-pressed={notaSelecionada === nota}
+                    >
+                      {nota <= notaSelecionada ? '★' : '☆'}
+                    </button>
+                  ))}
+                </div>
+
+                <label>
+                  Quer contar o motivo dessa nota? (opcional)
+                  <textarea
+                    value={comentarioAvaliacao}
+                    onChange={(evento) => setComentarioAvaliacao(evento.target.value)}
+                    placeholder="O que faz esse álbum especial para você?"
+                    maxLength={2000}
+                  />
+                </label>
+
+                {erroAvaliacao && <p role="alert">{erroAvaliacao}</p>}
+                {mensagemAvaliacao && <p role="status">{mensagemAvaliacao}</p>}
+
+                <button
+                  type="submit"
+                  disabled={salvandoAvaliacao || !albumAvaliando || notaSelecionada === 0}
+                >
+                  {salvandoAvaliacao
+                    ? 'Salvando...'
+                    : avaliacoes.some(
+                        (avaliacao) => Number(avaliacao.album_id) === Number(albumAvaliando)
+                      )
+                      ? 'Atualizar avaliação'
+                      : 'Salvar avaliação'}
+                </button>
+              </form>
+
+<div className="section-heading">
+  <h2>Suas avaliações</h2>
+</div>
+
+{carregandoAvaliacoes ? (
+  <p>Carregando suas avaliações...</p>
+) : avaliacoes.length === 0 ? (
+  <p>Você ainda não avaliou nenhum álbum.</p>
+) : (
+  <div className="rating-list">
+    {avaliacoes.map((avaliacao) => (
+      <article className="rating-entry" key={avaliacao.id}>
+        {avaliacao.capa_url && (
+          <img
+            src={avaliacao.capa_url}
+            alt={`Capa do álbum ${avaliacao.album}`}
+          />
+        )}
+
+        <div className="rating-entry-content">
+          <h3>{avaliacao.album}</h3>
+          <p>{avaliacao.artista}</p>
+
+          <div
+            className="rating-display-stars"
+            aria-label={`${avaliacao.nota} de 5 estrelas`}
+          >
+            {[1, 2, 3, 4, 5].map((estrela) => (
+              <span key={estrela}>
+                {estrela <= avaliacao.nota ? '★' : '☆'}
+              </span>
+            ))}
+          </div>
+
+          {avaliacao.comentario && (
+            <p>{avaliacao.comentario}</p>
+          )}
+        </div>
+      </article>
+    ))}
+  </div>
+)}
 
               <div className="section-heading">
                 <h2>Suas escutas</h2>
