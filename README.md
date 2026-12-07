@@ -252,14 +252,29 @@ Os códigos de erro dependem da validação e do resultado de cada operação.
 
 As operações pessoais utilizam o identificador do usuário autenticado para restringir o acesso aos próprios registros.
 
-## Contas de demonstração
+## Acesso administrativo para avaliação
 
-Foram preparadas contas específicas para avaliação. As senhas são fornecidas separadamente ao avaliador e não são publicadas no repositório.
+O cadastro pela interface cria usuários com o perfil `ouvinte`. Para avaliar as funcionalidades administrativas, o avaliador pode promover sua própria conta:
 
-| Perfil | E-mail | Senha |
-|---|---|---|
-| Ouvinte | teste.ladob@example.com | Fornecida separadamente |
-| Administrador | admin@ladob.com | Fornecida separadamente |
+1. Inicie a aplicação e o banco de dados.
+2. Cadastre uma conta pela tela de cadastro.
+3. Acesse o PostgreSQL com uma conta autorizada a alterar os usuários.
+4. Execute o comando abaixo, substituindo o e-mail pelo endereço cadastrado:
+
+```sql
+UPDATE usuarios
+SET papel = 'administrador'
+WHERE email = 'seu-email@exemplo.com';
+
+SELECT email, papel
+FROM usuarios
+WHERE email = 'seu-email@exemplo.com';
+```
+
+5. Confirme que o perfil retornado é `administrador`.
+6. Saia da aplicação e entre novamente para renovar o token de autenticação.
+
+Esse procedimento não exige o compartilhamento de senhas administrativas no repositório.
 
 ## Limitações conhecidas
 
