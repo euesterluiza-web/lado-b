@@ -9,7 +9,7 @@ const router = express.Router();
 // Registra uma nova escuta.
 router.post('/', authMiddleware, async (req, res, next) => {
   try {
-    const { album_id, observacao } = req.body;
+    const { album_id, observacao } = req.body || {};
 
     const escuta = await escutaService.registrarEscuta(
       req.usuario.id,

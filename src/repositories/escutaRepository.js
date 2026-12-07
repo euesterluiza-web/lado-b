@@ -2,6 +2,10 @@ const pool = require('../config/database');
 
 /**
  * Registra uma nova escuta de um álbum por um usuário.
+ * @param {number} usuarioId - Identificador do usuário.
+ * @param {number} albumId - Identificador do álbum.
+ * @param {string|null} observacao - Observação opcional da escuta.
+ * @returns {Promise<object>} Escuta registrada.
  */
 async function registrarEscuta(usuarioId, albumId, observacao) {
   const resultado = await pool.query(
@@ -14,13 +18,10 @@ async function registrarEscuta(usuarioId, albumId, observacao) {
   return resultado.rows[0];
 }
 
-module.exports = {
-  registrarEscuta,
-  listarEscutasPorUsuario
-};
-
 /**
  * Lista as escutas registradas por um usuário.
+ * @param {number} usuarioId - Identificador do usuário.
+ * @returns {Promise<Array>} Lista de escutas com dados do álbum.
  */
 async function listarEscutasPorUsuario(usuarioId) {
   const resultado = await pool.query(
@@ -42,3 +43,8 @@ async function listarEscutasPorUsuario(usuarioId) {
 
   return resultado.rows;
 }
+
+module.exports = {
+  registrarEscuta,
+  listarEscutasPorUsuario
+};

@@ -16,8 +16,19 @@ const limitarLogin = rateLimit({
   }
 });
 
+// Limita tentativas de cadastro para reduzir abuso de criação de contas.
+const limitarCadastro = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    message: 'Muitas tentativas de cadastro. Tente novamente em 15 minutos.'
+  }
+});
+
 // Cadastra um novo usuário.
-router.post('/cadastro', async (req, res, next) => {
+router.post('/cadastro', limitarCadastro, async (req, res, next) => {
   try {
     const usuario = await authService.cadastrarUsuario(req.body);
 

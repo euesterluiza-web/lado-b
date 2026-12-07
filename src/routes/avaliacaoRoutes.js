@@ -8,7 +8,7 @@ const router = express.Router();
 // Cria uma avaliação para um álbum.
 router.post('/', authMiddleware, async (req, res, next) => {
   try {
-    const { album_id, nota, comentario } = req.body;
+    const { album_id, nota, comentario } = req.body || {};
 
     const avaliacao = await avaliacaoService.criarAvaliacao(
       req.usuario.id,
@@ -45,7 +45,7 @@ router.get('/minhas', authMiddleware, async (req, res, next) => {
 // Atualiza a avaliação de um álbum.
 router.put('/:albumId', authMiddleware, async (req, res, next) => {
   try {
-    const { nota, comentario } = req.body;
+    const { nota, comentario } = req.body || {};
 
     const avaliacao = await avaliacaoService.atualizarAvaliacao(
       req.usuario.id,

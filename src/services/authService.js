@@ -9,7 +9,13 @@ const AppError = require('../utils/AppError');
  * @param {{nome: string, email: string, senha: string}} dados
  * @returns {Promise<object>}
  */
-async function cadastrarUsuario({ nome, email, senha }) {
+async function cadastrarUsuario(dados) {
+  if (!dados || typeof dados !== 'object' || Array.isArray(dados)) {
+    throw new AppError('Preencha todos os campos obrigatórios.', 400);
+  }
+
+  const { nome, email, senha } = dados;
+
   if (
     typeof nome !== 'string' ||
     typeof email !== 'string' ||
@@ -23,6 +29,14 @@ async function cadastrarUsuario({ nome, email, senha }) {
 
   const nomeNormalizado = nome.trim();
   const emailNormalizado = email.trim().toLowerCase();
+
+  if (nomeNormalizado.length > 100) {
+    throw new AppError('O nome deve ter no máximo 100 caracteres.', 400);
+  }
+
+  if (emailNormalizado.length > 150) {
+    throw new AppError('O e-mail deve ter no máximo 150 caracteres.', 400);
+  }
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNormalizado)) {
     throw new AppError('Informe um e-mail válido.', 400);
@@ -62,7 +76,13 @@ async function cadastrarUsuario({ nome, email, senha }) {
  * @param {{email: string, senha: string}} dados
  * @returns {Promise<object>}
  */
-async function loginUsuario({ email, senha }) {
+async function loginUsuario(dados) {
+  if (!dados || typeof dados !== 'object' || Array.isArray(dados)) {
+    throw new AppError('Informe o e-mail e a senha.', 400);
+  }
+
+  const { email, senha } = dados;
+
   if (
     typeof email !== 'string' ||
     typeof senha !== 'string' ||

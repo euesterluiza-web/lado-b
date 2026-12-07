@@ -11,12 +11,21 @@ export default function Auth({ onLogin }) {
 
   async function handleSubmit(event) {
     event.preventDefault()
+
+    if (carregando) return
+
+    const cadastro = modo === 'cadastro'
+
+    if (cadastro && !nome.trim()) {
+      setErro('Informe seu nome.')
+      return
+    }
+
     setErro('')
     setSucesso('')
     setCarregando(true)
 
     try {
-      const cadastro = modo === 'cadastro'
       const resposta = await fetch(
         cadastro ? '/api/auth/cadastro' : '/api/auth/login',
         {
@@ -51,7 +60,7 @@ export default function Auth({ onLogin }) {
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <a className="brand" href="#">lado b<span>.</span></a>
+        <a className="brand" href="#" onClick={(e) => e.preventDefault()}>lado b<span>.</span></a>
         <p className="eyebrow">SEU ESPAÇO, SUA TRILHA SONORA</p>
         <h1>{modo === 'login' ? 'Que bom ter você de volta.' : 'Vamos começar sua história?'}</h1>
         <p>Um lugar para guardar tudo o que a música faz você sentir.</p>

@@ -30,11 +30,19 @@ async function registrarEscuta(usuarioId, albumId, observacao) {
     throw new AppError('A observação deve ter no máximo 2.000 caracteres.', 400);
   }
 
-  return escutaRepository.registrarEscuta(
-    usuarioId,
-    idAlbum,
-    observacaoLimpa
-  );
+  try {
+    return await escutaRepository.registrarEscuta(
+      usuarioId,
+      idAlbum,
+      observacaoLimpa
+    );
+  } catch (erro) {
+    if (erro.code === '23503') {
+      throw new AppError('Álbum não encontrado.', 404);
+    }
+
+    throw erro;
+  }
 }
 
 /**

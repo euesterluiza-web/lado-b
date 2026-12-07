@@ -22,7 +22,7 @@ router.get('/minha', authMiddleware, async (req, res, next) => {
 // Adiciona um álbum à coleção pessoal.
 router.post('/', authMiddleware, async (req, res, next) => {
   try {
-    const { album_id } = req.body;
+    const { album_id } = req.body || {};
 
     const item = await colecaoService.adicionarAlbum(
       req.usuario.id,

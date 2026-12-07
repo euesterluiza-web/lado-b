@@ -62,7 +62,7 @@ function App() {
   const [carregandoColecao, setCarregandoColecao] = useState(false)
   const [erroColecao, setErroColecao] = useState('')
   const [mensagemColecao, setMensagemColecao] = useState('')
-  const [albumSalvando, setAlbumSalvando] = useState(null)
+  const [albunsSalvando, setAlbunsSalvando] = useState([])
   const [erroExclusaoAlbum, setErroExclusaoAlbum] = useState('')
   const [mensagemExclusaoAlbum, setMensagemExclusaoAlbum] = useState('')
   const [erroEscutas, setErroEscutas] = useState('')
@@ -71,16 +71,40 @@ function App() {
   const [salvandoEscuta, setSalvandoEscuta] = useState(false)
   const [mensagemEscuta, setMensagemEscuta] = useState('')
 
-  // Encerra a sessão do usuário.
-  function sair() {
+  // Encerra a sessão do usuário e limpa os dados em memória.
+  const sair = useCallback(() => {
     setSessao(null)
     setPagina('Início')
+    setAlbuns([])
+    setAlbunsExplorar([])
+    setAlbunsDestaque(null)
     setTermoBusca('')
     setMostrarFormulario(false)
     setMensagemCadastro('')
     setErroCadastro('')
     setErro('')
-  }
+    setEscutas([])
+    setErroCarregarEscutas('')
+    setErroEscutas('')
+    setMensagemEscuta('')
+    setAlbumSelecionado('')
+    setObservacaoEscuta('')
+    setAvaliacoes([])
+    setErroCarregarAvaliacoes('')
+    setErroAvaliacao('')
+    setMensagemAvaliacao('')
+    setAlbumAvaliando('')
+    setNotaSelecionada(0)
+    setComentarioAvaliacao('')
+    setColecao([])
+    setErroColecao('')
+    setMensagemColecao('')
+    setTotalAlbunsAdicionados(0)
+    setErroPerfil('')
+    setErroExclusaoAlbum('')
+    setMensagemExclusaoAlbum('')
+    setAlbunsSalvando([])
+  }, [])
 
   // Salva a sessão no navegador.
   useEffect(() => {
@@ -112,6 +136,11 @@ function App() {
         },
       })
 
+      if (resposta.status === 401) {
+        sair()
+        return
+      }
+
       const dados = await resposta.json()
 
       if (!resposta.ok) {
@@ -119,27 +148,29 @@ function App() {
       }
 
       const listaAlbuns = dados.albuns || []
-      if (!termo.trim()) setAlbuns(listaAlbuns)
       setAlbunsExplorar(listaAlbuns)
 
-      setAlbunsDestaque((atuais) => {
-        if (atuais !== null) return atuais
+      if (!termo.trim()) {
+        setAlbuns(listaAlbuns)
+        setAlbunsDestaque((atuais) => {
+          if (atuais !== null && atuais.length > 0) return atuais
 
-        const embaralhados = [...listaAlbuns]
+          const embaralhados = [...listaAlbuns]
 
-        for (let i = embaralhados.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1))
-          ;[embaralhados[i], embaralhados[j]] = [embaralhados[j], embaralhados[i]]
-        }
+          for (let i = embaralhados.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1))
+            ;[embaralhados[i], embaralhados[j]] = [embaralhados[j], embaralhados[i]]
+          }
 
-        return embaralhados.slice(0, 3)
-      })
+          return embaralhados.slice(0, 3)
+        })
+      }
     } catch (erro) {
       setErro(erro.message || 'Erro ao conectar com o servidor.')
     } finally {
       setCarregando(false)
     }
-  }, [sessao])
+  }, [sessao, sair])
 
   // Busca as escutas do usuário autenticado.
   const buscarEscutas = useCallback(async () => {
@@ -153,6 +184,11 @@ function App() {
         },
       })
 
+      if (resposta.status === 401) {
+        sair()
+        return
+      }
+
       const dados = await resposta.json()
 
       if (!resposta.ok) {
@@ -165,7 +201,7 @@ function App() {
     } finally {
       setCarregandoEscutas(false)
     }
-  }, [sessao])
+  }, [sessao, sair])
 
   // Busca as avaliações do usuário autenticado.
   const buscarAvaliacoes = useCallback(async () => {
@@ -179,6 +215,11 @@ function App() {
         },
       })
 
+      if (resposta.status === 401) {
+        sair()
+        return
+      }
+
       const dados = await resposta.json()
 
       if (!resposta.ok) {
@@ -191,7 +232,7 @@ function App() {
     } finally {
       setCarregandoAvaliacoes(false)
     }
-  }, [sessao])
+  }, [sessao, sair])
 
   // Busca a coleção pessoal do usuário autenticado.
   const buscarColecao = useCallback(async () => {
@@ -205,6 +246,11 @@ function App() {
         },
       })
 
+      if (resposta.status === 401) {
+        sair()
+        return
+      }
+
       const dados = await resposta.json()
 
       if (!resposta.ok) {
@@ -217,7 +263,7 @@ function App() {
     } finally {
       setCarregandoColecao(false)
     }
-  }, [sessao])
+  }, [sessao, sair])
 
   // Busca a quantidade de álbuns cadastrados pelo usuário.
   const buscarTotalAlbunsAdicionados = useCallback(async () => {
@@ -231,6 +277,11 @@ function App() {
         },
       })
 
+      if (resposta.status === 401) {
+        sair()
+        return
+      }
+
       const dados = await resposta.json()
 
       if (!resposta.ok) {
@@ -243,11 +294,13 @@ function App() {
     } finally {
       setCarregandoPerfil(false)
     }
-  }, [sessao])
+  }, [sessao, sair])
 
   // Adiciona um álbum à coleção pessoal.
   async function adicionarAlbumColecao(albumId) {
-    setAlbumSalvando(albumId)
+    if (albunsSalvando.includes(albumId)) return
+
+    setAlbunsSalvando((atuais) => [...atuais, albumId])
     setErroColecao('')
     setMensagemColecao('')
 
@@ -261,6 +314,11 @@ function App() {
         body: JSON.stringify({ album_id: albumId }),
       })
 
+      if (resposta.status === 401) {
+        sair()
+        return
+      }
+
       const dados = await resposta.json()
 
       if (!resposta.ok) {
@@ -272,13 +330,15 @@ function App() {
     } catch (erro) {
       setErroColecao(erro.message || 'Erro ao salvar o álbum.')
     } finally {
-      setAlbumSalvando(null)
+      setAlbunsSalvando((atuais) => atuais.filter((item) => item !== albumId))
     }
   }
 
   // Remove um álbum da coleção pessoal.
   async function removerAlbumColecao(albumId) {
-    setAlbumSalvando(albumId)
+    if (albunsSalvando.includes(albumId)) return
+
+    setAlbunsSalvando((atuais) => [...atuais, albumId])
     setErroColecao('')
     setMensagemColecao('')
 
@@ -290,6 +350,11 @@ function App() {
         },
       })
 
+      if (resposta.status === 401) {
+        sair()
+        return
+      }
+
       if (!resposta.ok) {
         const dados = await resposta.json()
         throw new Error(dados.message || 'Não foi possível remover o álbum.')
@@ -300,7 +365,7 @@ function App() {
     } catch (erro) {
       setErroColecao(erro.message || 'Erro ao remover o álbum.')
     } finally {
-      setAlbumSalvando(null)
+      setAlbunsSalvando((atuais) => atuais.filter((item) => item !== albumId))
     }
   }
 
@@ -339,6 +404,13 @@ function App() {
   async function cadastrarAlbum(evento) {
     evento.preventDefault()
 
+    if (salvando) return
+
+    if (!novoAlbum.titulo.trim() || !novoAlbum.artista.trim()) {
+      setErroCadastro('Informe o título do álbum e o nome do artista.')
+      return
+    }
+
     setSalvando(true)
     setErroCadastro('')
     setMensagemCadastro('')
@@ -358,6 +430,11 @@ function App() {
           capa_url: novoAlbum.capa_url.trim() || null,
         }),
       })
+
+      if (resposta.status === 401) {
+        sair()
+        return
+      }
 
       const dados = await resposta.json()
 
@@ -405,6 +482,11 @@ function App() {
           observacao: observacaoEscuta.trim() || null,
         }),
       })
+
+      if (resposta.status === 401) {
+        sair()
+        return
+      }
 
       const dados = await resposta.json()
 
@@ -460,6 +542,11 @@ function App() {
         }
       )
 
+      if (resposta.status === 401) {
+        sair()
+        return
+      }
+
       const dados = resposta.status === 204 ? {} : await resposta.json()
 
       if (!resposta.ok) {
@@ -491,6 +578,11 @@ function App() {
         },
       })
 
+      if (resposta.status === 401) {
+        sair()
+        return
+      }
+
       if (!resposta.ok) {
         const dados = await resposta.json()
         throw new Error(dados.message || 'Não foi possível excluir a avaliação.')
@@ -514,9 +606,10 @@ function App() {
 
   // Exclui um álbum do catálogo, com permissão exclusiva de administrador.
   async function excluirAlbum(album) {
+    if (albunsSalvando.includes(album.id)) return
     if (!window.confirm(`Deseja excluir o álbum "${album.titulo}" do catálogo compartilhado?`)) return
 
-    setAlbumSalvando(album.id)
+    setAlbunsSalvando((atuais) => [...atuais, album.id])
     setErroExclusaoAlbum('')
     setMensagemExclusaoAlbum('')
 
@@ -528,6 +621,11 @@ function App() {
         },
       })
 
+      if (resposta.status === 401) {
+        sair()
+        return
+      }
+
       const dados = await resposta.json()
 
       if (!resposta.ok) {
@@ -535,12 +633,13 @@ function App() {
       }
 
       await buscarAlbuns(termoBusca, false)
+      setAlbuns((atuais) => atuais.filter((item) => item.id !== album.id))
       setAlbunsDestaque((atuais) => atuais ? atuais.filter((item) => item.id !== album.id) : atuais)
       setMensagemExclusaoAlbum(dados.mensagem || 'Álbum excluído com sucesso!')
     } catch (erro) {
       setErroExclusaoAlbum(erro.message || 'Erro ao excluir o álbum.')
     } finally {
-      setAlbumSalvando(null)
+      setAlbunsSalvando((atuais) => atuais.filter((item) => item !== album.id))
     }
   }
 
@@ -551,7 +650,14 @@ function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#" onClick={() => setPagina('Início')}>
+        <a
+          className="brand"
+          href="#"
+          onClick={(evento) => {
+            evento.preventDefault()
+            setPagina('Início')
+          }}
+        >
           lado b<span>.</span>
         </a>
 
@@ -614,7 +720,7 @@ function App() {
                 </label>
 
                 {erroEscutas && <p role="alert">{erroEscutas}</p>}
-                {mensagemEscuta && <p>{mensagemEscuta}</p>}
+                {mensagemEscuta && <p role="status">{mensagemEscuta}</p>}
 
                 <button type="submit" disabled={salvandoEscuta || albuns.length === 0}>
                   {salvandoEscuta ? 'Registrando...' : 'Registrar escuta'}
@@ -819,9 +925,9 @@ function App() {
                         className="collection-action collection-action--remove"
                         type="button"
                         onClick={() => removerAlbumColecao(album.album_id)}
-                        disabled={albumSalvando === album.album_id}
+                        disabled={albunsSalvando.includes(album.album_id)}
                       >
-                        {albumSalvando === album.album_id ? 'Removendo...' : 'Remover da coleção'}
+                        {albunsSalvando.includes(album.album_id) ? 'Removendo...' : 'Remover da coleção'}
                       </button>
                     </article>
                   ))}
@@ -868,7 +974,7 @@ function App() {
               </div>
 
               {erroPerfil && <p role="alert">{erroPerfil}</p>}
-              {erroEscutas && <p role="alert">{erroEscutas}</p>}
+              {erroCarregarEscutas && <p role="alert">{erroCarregarEscutas}</p>}
               {erroColecao && <p role="alert">{erroColecao}</p>}
             </section>
           ) : (
@@ -953,7 +1059,9 @@ function App() {
                         onChange={(evento) => setTermoBusca(evento.target.value)}
                       />
 
-                      <button type="submit">Pesquisar</button>
+                      <button type="submit" disabled={carregando}>
+                        {carregando ? 'Buscando...' : 'Pesquisar'}
+                      </button>
                     </form>
 
                     <button
@@ -973,7 +1081,7 @@ function App() {
                     )}
 
                     {mostrarFormulario && (
-                      <form className="search-form" onSubmit={cadastrarAlbum}>
+                      <form className="diary-form" onSubmit={cadastrarAlbum}>
                         <h3>Contribua com o catálogo</h3>
 
                         <input
@@ -1091,9 +1199,9 @@ function App() {
                           className="collection-action collection-action--add"
                           type="button"
                           onClick={() => adicionarAlbumColecao(album.id)}
-                          disabled={albumSalvando === album.id}
+                          disabled={albunsSalvando.includes(album.id)}
                         >
-                          {albumSalvando === album.id
+                          {albunsSalvando.includes(album.id)
                             ? 'Salvando...'
                             : 'Adicionar à minha coleção'}
                         </button>
@@ -1105,9 +1213,9 @@ function App() {
                             className="collection-action collection-action--remove"
                             type="button"
                             onClick={() => excluirAlbum(album)}
-                            disabled={albumSalvando === album.id}
+                            disabled={albunsSalvando.includes(album.id)}
                           >
-                            {albumSalvando === album.id
+                            {albunsSalvando.includes(album.id)
                               ? 'Excluindo...'
                               : 'Excluir álbum do catálogo'}
                           </button>

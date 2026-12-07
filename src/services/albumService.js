@@ -112,7 +112,14 @@ async function criarAlbum(album, usuarioId) {
   }
 
   if (ano !== undefined && ano !== null && ano !== '') {
-    if (!Number.isInteger(Number(ano)) || Number(ano) < 1900 || Number(ano) > 2100) {
+    if (
+      typeof ano === 'boolean' ||
+      Array.isArray(ano) ||
+      (typeof ano === 'string' && !ano.trim()) ||
+      !Number.isInteger(Number(ano)) ||
+      Number(ano) < 1900 ||
+      Number(ano) > 2100
+    ) {
       throw new AppError('Informe um ano válido entre 1900 e 2100.', 400);
     }
   }
@@ -145,14 +152,22 @@ async function criarAlbum(album, usuarioId) {
     capaFinal = await buscarCapaAlbum(titulo.trim(), artista.trim());
   }
 
-  return albumRepository.criarAlbum({
-    titulo: titulo.trim(),
-    artista: artista.trim(),
-    ano: ano === '' || ano === undefined || ano === null ? null : Number(ano),
-    genero: genero?.trim() || null,
-    capa_url: capaFinal,
-    usuario_id: usuarioId
-  });
+  try {
+    return await albumRepository.criarAlbum({
+      titulo: titulo.trim(),
+      artista: artista.trim(),
+      ano: ano === '' || ano === undefined || ano === null ? null : Number(ano),
+      genero: genero?.trim() || null,
+      capa_url: capaFinal,
+      usuario_id: usuarioId
+    });
+  } catch (erro) {
+    if (erro.code === '23505') {
+      throw new AppError('Este álbum já está cadastrado no catálogo.', 409);
+    }
+
+    throw erro;
+  }
 }
 
 // Busca e atualiza as capas dos álbuns antigos.

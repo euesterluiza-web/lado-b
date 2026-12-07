@@ -15,6 +15,7 @@ O Lado B é uma aplicação web de diário musical para registrar escutas, avali
 - Cadastro e autenticação de usuários.
 - Catálogo musical compartilhado.
 - Busca e cadastro de álbuns.
+- Exclusão administrativa de álbuns sem vínculos.
 - Registro de escutas com observações.
 - Avaliações com notas de 1 a 5 e comentários.
 - Criação, edição e exclusão de avaliações.
@@ -54,7 +55,7 @@ O esquema contém chaves primárias e estrangeiras, restrições NOT NULL, UNIQU
 - Rotas protegidas por middleware.
 - Autorização específica para administradores.
 - Helmet para cabeçalhos HTTP de segurança.
-- Limitação de tentativas de login.
+- Limitação de tentativas de login e cadastro (rate limiting).
 - Consultas SQL parametrizadas.
 - Tratamento centralizado de erros.
 
@@ -137,6 +138,7 @@ Todos os endpoints utilizam o prefixo /api.
 | POST | /auth/login | Autenticação |
 | GET | /albuns | Listagem e busca de álbuns |
 | POST | /albuns | Cadastro de álbum |
+| DELETE | /albuns/:id | Exclusão administrativa de álbum sem vínculos |
 | GET | /albuns/meus/total | Total de álbuns cadastrados |
 | POST | /escutas | Registro de escuta |
 | GET | /escutas/minhas | Consulta das próprias escutas |
@@ -151,7 +153,119 @@ Todos os endpoints utilizam o prefixo /api.
 | GET | /admin/usuarios | Consulta administrativa |
 | GET | /health | Verificação da API |
 
-As rotas protegidas exigem token JWT. A rota administrativa exige também autorização de administrador.
+As rotas protegidas exigem token JWT. As rotas administrativas exigem também o papel `administrador` no usuário autenticado.
+
+## Perfis de acesso
+
+**Ouvinte**
+- Consultar e pesquisar o catálogo compartilhado.
+- Cadastrar álbuns.
+- Registrar escutas.
+- Criar, consultar, atualizar e excluir suas próprias avaliações.
+- Adicionar e remover álbuns da própria coleção.
+
+**Administrador**
+- Acessar as funcionalidades de ouvinte.
+- Consultar os usuários cadastrados.
+- Excluir álbuns do catálogo, respeitando as restrições de relacionamento do banco.
+
+O cadastro público atribui automaticamente o papel `ouvinte`. O formulário público não permite escolher o papel de administrador.
+
+## Relacionamentos do banco de dados
+
+- Um artista pode possuir vários álbuns.
+- Um usuário pode cadastrar vários álbuns; o vínculo com o criador é opcional.
+- Um usuário pode registrar várias escutas, avaliar vários álbuns e salvar vários álbuns na coleção.
+- As tabelas `escutas`, `avaliacoes` e `colecao` possuem chaves estrangeiras para `usuarios` e `albuns`.
+
+O esquema utiliza chaves primárias e estrangeiras, restrições `NOT NULL`, `UNIQUE` e `CHECK`, índices e consultas parametrizadas. Triggers e índices únicos também ajudam a evitar duplicatas de artistas e álbuns considerando diferenças de acentuação e capitalização.
+
+## Regras de negócio e implementação
+
+**Regra 1 — Avaliação individual:** cada usuário pode avaliar determinado álbum uma única vez. A avaliação pode ser atualizada ou excluída pelo próprio usuário.
+
+Implementação:
+- `src/services/avaliacaoService.js`
+- `src/repositories/avaliacaoRepository.js`
+- `src/routes/avaliacaoRoutes.js`
+- Restrição `UNIQUE (usuario_id, album_id)` na tabela `avaliacoes`.
+
+**Regra 2 — Coleção individual:** cada usuário pode salvar determinado álbum apenas uma vez na própria coleção.
+
+Implementação:
+- `src/services/colecaoService.js`
+- `src/repositories/colecaoRepository.js`
+- `src/routes/colecaoRoutes.js`
+- Restrição `UNIQUE (usuario_id, album_id)` na tabela `colecao`.
+
+As notas de avaliação também são limitadas ao intervalo de 1 a 5. Escutas, avaliações e coleções são vinculadas ao usuário autenticado.
+
+## Contrato da API: permissões e respostas
+
+Todos os endpoints utilizam o prefixo `/api`.
+
+| Método | Endpoint | Acesso | Sucesso |
+|---|---|---|---|
+| POST | `/auth/cadastro` | Público | 201 |
+| POST | `/auth/login` | Público | 200 |
+| GET | `/albuns` | Autenticado | 200 |
+| POST | `/albuns` | Autenticado | 201 |
+| DELETE | `/albuns/:id` | Administrador | 200 |
+| GET | `/albuns/meus/total` | Autenticado | 200 |
+| POST | `/escutas` | Autenticado | 201 |
+| GET | `/escutas/minhas` | Autenticado | 200 |
+| POST | `/avaliacoes` | Autenticado | 201 |
+| GET | `/avaliacoes/minhas` | Autenticado | 200 |
+| PUT | `/avaliacoes/:albumId` | Autenticado | 200 |
+| DELETE | `/avaliacoes/:albumId` | Autenticado | 204 |
+| GET | `/colecao/minha` | Autenticado | 200 |
+| POST | `/colecao` | Autenticado | 201 |
+| DELETE | `/colecao/:albumId` | Autenticado | 204 |
+| GET | `/protegido/verificar` | Autenticado | 200 |
+| GET | `/admin/usuarios` | Administrador | 200 |
+| GET | `/health` | Público | 200 |
+
+Códigos de resposta utilizados pela API:
+- `200`: operação realizada com sucesso.
+- `201`: registro criado.
+- `204`: registro excluído sem conteúdo de resposta.
+- `400`: dados inválidos ou regra de negócio não atendida.
+- `401`: ausência de autenticação ou token inválido.
+- `403`: usuário sem permissão.
+- `404`: recurso não encontrado.
+- `409`: conflito, como registro duplicado.
+- `429`: limite de tentativas excedido.
+- `500`: erro interno inesperado.
+
+Os códigos de erro dependem da validação e do resultado de cada operação.
+
+## Medidas de segurança e arquivos relacionados
+
+- Hash de senhas com bcrypt: `src/services/authService.js`.
+- Autenticação JWT: `src/middlewares/authMiddleware.js`.
+- Autorização administrativa: `src/middlewares/adminMiddleware.js`.
+- Proteção das rotas: arquivos em `src/routes/`.
+- Limitação de tentativas de login e cadastro: `src/routes/authRoutes.js`.
+- Cabeçalhos de segurança com Helmet: `src/app.js`.
+- Consultas SQL parametrizadas: arquivos em `src/repositories/`.
+- Tratamento centralizado de erros: `src/middlewares/errorHandler.js`.
+
+As operações pessoais utilizam o identificador do usuário autenticado para restringir o acesso aos próprios registros.
+
+## Contas de demonstração
+
+Foram preparadas contas específicas para avaliação. As senhas são fornecidas separadamente ao avaliador e não são publicadas no repositório.
+
+| Perfil | E-mail | Senha |
+|---|---|---|
+| Ouvinte | teste.ladob@example.com | Fornecida separadamente |
+| Administrador | admin@ladob.com | Fornecida separadamente |
+
+## Limitações conhecidas
+
+- A aplicação depende de um banco PostgreSQL configurado e acessível.
+- A exibição de capas depende da disponibilidade de imagens e endereços externos.
+- O projeto ainda não possui uma suíte de testes automatizados configurada no script `npm test`.
 
 ## Autoria
 

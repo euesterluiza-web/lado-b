@@ -1,6 +1,10 @@
 const pool = require('../config/database');
 
-// Lista os álbuns do catálogo, incluindo os nomes dos artistas.
+/**
+ * Lista os álbuns do catálogo, incluindo os nomes dos artistas.
+ * @param {string} [termo=''] - Termo opcional para busca por título ou artista.
+ * @returns {Promise<Array>} Lista de álbuns encontrados.
+ */
 async function listarAlbuns(termo = '') {
   const resultado = await pool.query(
     `SELECT
@@ -23,7 +27,11 @@ async function listarAlbuns(termo = '') {
   return resultado.rows;
 }
 
-// Cadastra um álbum e seu artista, se necessário.
+/**
+ * Cadastra um álbum e seu artista (quando ainda não existir) em uma transação.
+ * @param {object} album - Dados do álbum a ser cadastrado.
+ * @returns {Promise<object>} Álbum cadastrado com o nome do artista.
+ */
 async function criarAlbum(album) {
   const client = await pool.connect();
 
@@ -96,7 +104,10 @@ async function criarAlbum(album) {
   }
 }
 
-// Lista os álbuns que ainda não possuem capa.
+/**
+ * Lista os álbuns que ainda não possuem URL de capa.
+ * @returns {Promise<Array>} Lista de álbuns sem capa.
+ */
 async function listarAlbunsSemCapa() {
   const resultado = await pool.query(
     `SELECT
@@ -114,7 +125,12 @@ async function listarAlbunsSemCapa() {
   return resultado.rows;
 }
 
-// Atualiza somente a URL da capa de um álbum.
+/**
+ * Atualiza somente a URL da capa de um álbum sem capa definida.
+ * @param {number} id - Identificador do álbum.
+ * @param {string} capaUrl - URL da capa encontrada.
+ * @returns {Promise<boolean>} Indica se a capa foi atualizada.
+ */
 async function atualizarCapa(id, capaUrl) {
   const resultado = await pool.query(
     `UPDATE albuns
@@ -128,7 +144,11 @@ async function atualizarCapa(id, capaUrl) {
   return resultado.rowCount > 0;
 }
 
-// Conta quantos álbuns foram cadastrados pelo usuário.
+/**
+ * Conta quantos álbuns foram cadastrados por um usuário.
+ * @param {number} usuarioId - Identificador do usuário.
+ * @returns {Promise<number>} Total de álbuns cadastrados.
+ */
 async function contarAlbunsPorUsuario(usuarioId) {
   const resultado = await pool.query(
     `SELECT COUNT(*) AS total
@@ -140,7 +160,11 @@ async function contarAlbunsPorUsuario(usuarioId) {
   return Number(resultado.rows[0].total);
 }
 
-// Exclui um álbum somente quando não existem registros vinculados.
+/**
+ * Exclui um álbum somente quando não existem registros vinculados.
+ * @param {number} id - Identificador do álbum.
+ * @returns {Promise<boolean>} Indica se o álbum foi excluído.
+ */
 async function excluirAlbum(id) {
   const resultado = await pool.query(
     `DELETE FROM albuns

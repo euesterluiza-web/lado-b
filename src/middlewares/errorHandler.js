@@ -5,19 +5,30 @@
 function errorHandler(erro, req, res, next) {
   const statusCode = erro.code === '23505'
     ? 409
-    : erro.code === '23503' ? 404 : erro.statusCode || 500;
+    : erro.code === '23503'
+      ? 404
+      : erro.statusCode || 500;
 
   if (statusCode === 500) {
     console.error('Erro interno:', erro);
   }
 
-  res.status(statusCode).json({
-    message: statusCode === 500
-      ? 'Erro interno do servidor.'
-      : statusCode === 409
-        ? 'Conflito: o registro já existe.'
-        : statusCode === 404 ? 'Registro relacionado não encontrado.' : erro.message
-  });
+  let mensagem;
+
+  if (statusCode === 500) {
+    mensagem = 'Erro interno do servidor.';
+  } else if (erro.statusCode) {
+    // Preserva mensagens específicas definidas pelos serviços.
+    mensagem = erro.message;
+  } else if (statusCode === 409) {
+    mensagem = 'Conflito: o registro já existe.';
+  } else if (statusCode === 404) {
+    mensagem = 'Registro relacionado não encontrado.';
+  } else {
+    mensagem = erro.message;
+  }
+
+  res.status(statusCode).json({ message: mensagem });
 }
 
 module.exports = errorHandler;

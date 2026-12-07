@@ -35,7 +35,7 @@ async function obterOuCriarArtista(client, nome) {
   const insercao = await client.query(
     `INSERT INTO artistas (nome)
      VALUES ($1)
-     ON CONFLICT (nome) DO NOTHING
+     ON CONFLICT (nome_normalizado) DO NOTHING
      RETURNING id`,
     [nome]
   );
@@ -45,19 +45,15 @@ async function obterOuCriarArtista(client, nome) {
   }
 
   const consulta = await client.query(
-    'SELECT id FROM artistas WHERE nome = $1',
+    `SELECT id
+     FROM artistas
+     WHERE nome_normalizado = lower(unaccent('unaccent', btrim($1)))`,
     [nome]
   );
 
   return consulta.rows[0].id;
 }
 
-/**
- * Cadastra um álbum somente se ele ainda não existir.
- * @param {import('pg').PoolClient} client
- * @param {object} album
- * @param {number} artistaId
- */
 /**
  * Atualiza um álbum existente ou cadastra um novo.
  * @param {import('pg').PoolClient} client
@@ -69,7 +65,8 @@ async function inserirAlbum(client, album, artistaId) {
   const atualizacao = await client.query(
     `UPDATE albuns
      SET ano = $3, genero = $4
-     WHERE titulo = $1 AND artista_id = $2
+     WHERE titulo_normalizado = lower(unaccent('unaccent', btrim($1)))
+       AND artista_id = $2
      RETURNING id`,
     [album.album, artistaId, album.ano, album.genero]
   );

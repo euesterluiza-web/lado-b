@@ -1,4 +1,5 @@
 const express = require('express');
+const fs = require('fs');
 const path = require('path');
 const helmet = require('helmet');
 const authRoutes = require('./routes/authRoutes');
@@ -12,8 +13,19 @@ const avaliacaoRoutes = require('./routes/avaliacaoRoutes');
 
 const app = express();
 
-// Protege a aplicação com cabeçalhos HTTP.
-app.use(helmet());
+// Protege a aplicação com cabeçalhos HTTP, liberando capas externas e fontes do frontend.
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        'img-src': ["'self'", 'data:', 'https:'],
+        'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        'font-src': ["'self'", 'https://fonts.gstatic.com', 'data:']
+      }
+    }
+  })
+);
 
 
 // Permite receber dados em formato JSON.
@@ -36,13 +48,28 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/admin', adminRoutes);
 
+// Retorna JSON quando uma rota da API não existe.
+app.use('/api', (req, res) => {
+  res.status(404).json({
+    message: 'Rota da API não encontrada.'
+  });
+});
+
 // Centraliza o tratamento de erros das rotas.
 const frontendDist = path.join(__dirname, '..', 'frontend', 'dist');
+const frontendIndex = path.join(frontendDist, 'index.html');
 app.use(express.static(frontendDist));
 
 app.get('/{*splat}', (req, res, next) => {
   if (req.path.startsWith('/api/')) return next();
-  res.sendFile(path.join(frontendDist, 'index.html'));
+
+  if (!fs.existsSync(frontendIndex)) {
+    return res.status(404).json({
+      message: 'Interface web não encontrada.'
+    });
+  }
+
+  return res.sendFile(frontendIndex);
 });
 
 app.use(errorHandler);
